@@ -9,6 +9,7 @@ import { ResignationRequest } from '../models/ResignationRequest';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { N8nService } from '../services/n8nService';
 import { EmailService } from '../services/emailService';
+import { LeavePolicyService } from '../services/leavePolicyService';
 
 export class EmployeeController {
   private static passwordIsStrong(password: string) {
@@ -47,6 +48,7 @@ export class EmployeeController {
       const invitationToken = crypto.randomBytes(32).toString('hex');
       const invitationExpires = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7);
       const company = await Company.findOne({ companyId });
+      await LeavePolicyService.ensureAnnualLeave(companyId);
 
       const employee = await Employee.findOneAndUpdate(
         { companyId, email: normalizedEmail },

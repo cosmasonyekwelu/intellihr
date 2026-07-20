@@ -1,5 +1,5 @@
 import React from 'react';
-import { Menu, Search, Shield, Sparkles } from 'lucide-react';
+import { Menu, Search, Shield } from 'lucide-react';
 import { getCurrentUser } from '../services/auth';
 import { Avatar } from './ui/Avatar';
 
@@ -28,12 +28,6 @@ export const Header: React.FC<HeaderProps> = ({ title, onMenuClick }) => {
           <Search className="h-4 w-4" />
           <span>Search people, payroll, requests</span>
         </div>
-        {/* n8n Status Badge */}
-        <div className="hidden items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 md:flex">
-          <Sparkles className="h-3.5 w-3.5" />
-          <span>n8n online</span>
-        </div>
-
         {/* User Role Pill */}
         <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 sm:flex">
           <Shield className="h-3.5 w-3.5 text-indigo-600" />

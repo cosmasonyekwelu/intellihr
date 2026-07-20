@@ -6,6 +6,7 @@ import { Company } from '../models/Company';
 import { User } from '../models/User';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { EmailService } from '../services/emailService';
+import { LeavePolicyService } from '../services/leavePolicyService';
 
 export class AuthController {
   private static passwordIsStrong(password: string) {
@@ -103,6 +104,8 @@ export class AuthController {
         profileCompleted: true,
         isActive: true
       });
+
+      await LeavePolicyService.ensureAnnualLeave(companyId);
 
       const token = AuthController.buildToken(user);
 

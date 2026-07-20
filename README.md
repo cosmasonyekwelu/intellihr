@@ -53,6 +53,7 @@ N8N_ATTENDANCE_REMINDER_WEBHOOK_URL=http://localhost:5678/webhook/attendance-rem
 N8N_EMAIL_DIGEST_WEBHOOK_URL=http://localhost:5678/webhook/email-digest
 N8N_LEAVE_NOTIFICATION_WEBHOOK_URL=http://localhost:5678/webhook/leave-notification
 N8N_SLACK_WEBHOOK_URL=http://localhost:5678/webhook/slack-alerts
+N8N_COPILOT_WEBHOOK_URL=http://localhost:5678/webhook/intellihr-copilot
 
 GMAIL_USER=
 GMAIL_PASS=
@@ -98,7 +99,7 @@ Open `http://localhost:3000`.
 
 ## Fresh Database
 
-This project intentionally ships without seed scripts. To start from an empty local database, drop the `intellihr` database directly in MongoDB before signing up the first HR Manager.
+To start from an empty local database, drop the `intellihr` database directly in MongoDB before signing up the first HR Manager.
 
 Example:
 
@@ -107,6 +108,35 @@ mongosh mongodb://127.0.0.1:27017/intellihr --eval "db.dropDatabase()"
 ```
 
 After that, create the first company through `/signup`.
+
+## Nigerian Demo Data
+
+You can populate a database with Nigerian demo data for review:
+
+```bash
+cd backend
+npm run seed:nigeria
+```
+
+The seed is idempotent and company-scoped. It creates:
+
+- Company: `Kinetic People Solutions Ltd`
+- HR login: `hr@kineticpeople.ng / HrDemo123!`
+- 12 Nigerian employee records across Engineering, People Operations, Finance, Sales, Operations, Product, Legal, Design, Analytics, and Customer Success
+- Employee user accounts with password `Employee123!`
+- Recent attendance records
+- Current-month payroll in NGN
+- Annual Leave policy: 21 days per staff with carry-over enabled
+- A few sample Annual Leave requests
+
+Override seed settings with env vars:
+
+```env
+SEED_COMPANY_ID=co_ng_demo
+SEED_COMPANY_NAME=Kinetic People Solutions Ltd
+SEED_HR_PASSWORD=HrDemo123!
+SEED_EMPLOYEE_PASSWORD=Employee123!
+```
 
 ## First Use Flow
 
@@ -180,6 +210,7 @@ Import workflow templates from `n8n/`:
 - `payroll-workflow.json`
 - `attendance-reminder-workflow.json`
 - `leave-notification-workflow.json`
+- `intellihr-copilot-workflow.json`
 - `email-digest-workflow.json`
 - `slack-alerts-workflow.json`
 - `whatsapp-agent-workflow.json`
@@ -195,6 +226,7 @@ Recommended webhook paths:
 - Leave request notification: `/leave-notification`
 - Leave digest: `/email-digest`
 - Slack new employee alert: `/slack-alerts`
+- IntelliHR Copilot: `/intellihr-copilot`
 
 If `N8N_WEBHOOK_SECRET` is set, the backend includes it in the webhook JSON body as `secret`. Add an IF node after each n8n Webhook node to compare that value before continuing.
 
@@ -221,7 +253,7 @@ npm run build
 - Set `NODE_ENV=production` for the backend.
 - Set `JWT_SECRET`, `MONGODB_URI`, `FRONTEND_URL`, and `CORS_ORIGIN`; the backend refuses to start in production without them.
 - Set `VITE_API_URL` in the frontend if the API is hosted on a different domain.
-- Configure n8n webhook URLs for invitation emails, password reset emails, payroll, leave notifications, attendance reminders, and digests.
+- Configure n8n webhook URLs for invitation emails, password reset emails, payroll, leave notifications, attendance reminders, digests, and IntelliHR Copilot.
 - Do not set or rely on `N8N_API_KEY`; IntelliHR uses webhook triggers, not the n8n REST API.
 - Run `npm ci` in both `backend/` and `frontend/` during deployment.
 - Run `npm run build` in both apps before release.

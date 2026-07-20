@@ -24,6 +24,8 @@ services:
         sync: false
       - key: N8N_WEBHOOK_SECRET
         sync: false
+      - key: N8N_COPILOT_WEBHOOK_URL
+        sync: false
 
   - type: web
     name: intellihr-web

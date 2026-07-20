@@ -10,6 +10,7 @@
     "dev": "ts-node-dev --respawn --transpile-only src/app.ts",
     "build": "tsc",
     "start": "node dist/app.js",
+    "seed:nigeria": "npm run build && node dist/seedNigeria.js",
     "test": "jest"
   },
   "dependencies": {

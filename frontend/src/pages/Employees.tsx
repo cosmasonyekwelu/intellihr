@@ -10,6 +10,7 @@ import { Table, TableShell, Td, Th } from '../components/ui/Table';
 import { useToast } from '../components/ui/Toast';
 import { InviteEmployeeModal } from '../components/employees/InviteEmployeeModal';
 import { api } from '../services/api';
+import { formatNaira } from '../utils/currency';
 
 const departments = ['Engineering', 'Sales', 'Marketing', 'Human Resources', 'Operations', 'Finance'];
 const emptyForm = {
@@ -228,7 +229,7 @@ export const Employees: React.FC = () => {
                       </div>
                     </Td>
                     <Td>{employee.department}</Td>
-                    <Td className="font-semibold text-slate-950">${employee.salary.toLocaleString()}</Td>
+                    <Td className="font-semibold text-slate-950">{formatNaira(employee.salary)}</Td>
                     <Td>
                       <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
                         {employee.performanceRating || 3}/5

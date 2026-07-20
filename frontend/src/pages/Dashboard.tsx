@@ -25,14 +25,15 @@ import { Table, TableShell, Td, Th } from '../components/ui/Table';
 import { useToast } from '../components/ui/Toast';
 import { api } from '../services/api';
 import { getCurrentUser } from '../services/auth';
+import { formatCompactNaira, formatNaira } from '../utils/currency';
 
 const payrollTrend = [
-  { month: 'Jan', payroll: 31800 },
-  { month: 'Feb', payroll: 34200 },
-  { month: 'Mar', payroll: 33750 },
-  { month: 'Apr', payroll: 36100 },
-  { month: 'May', payroll: 38300 },
-  { month: 'Jun', payroll: 39800 }
+  { month: 'Jan', payroll: 31800000 },
+  { month: 'Feb', payroll: 34200000 },
+  { month: 'Mar', payroll: 33750000 },
+  { month: 'Apr', payroll: 36100000 },
+  { month: 'May', payroll: 38300000 },
+  { month: 'Jun', payroll: 39800000 }
 ];
 
 const leaveMix = [
@@ -123,7 +124,7 @@ export const Dashboard: React.FC = () => {
         <StatCard title={isHR ? 'Total employees' : 'Your profile'} value={loading ? '-' : stats.totalEmployees} icon={Users} description={isHR ? 'Registered workforce' : 'Linked employee record'} color="indigo" />
         <StatCard title="Active status" value={loading ? '-' : stats.activeEmployees} icon={UserCheck} description="Currently active" color="emerald" />
         <StatCard title="Pending leaves" value={loading ? '-' : stats.pendingLeaves} icon={CalendarClock} description="Awaiting action" color="amber" />
-        <StatCard title={isHR ? 'Payroll this month' : 'Monthly pay'} value={loading ? '-' : `$${stats.payrollSpending.toLocaleString()}`} icon={Wallet} description="Net forecast" color="rose" />
+        <StatCard title={isHR ? 'Payroll this month' : 'Monthly pay'} value={loading ? '-' : formatNaira(stats.payrollSpending)} icon={Wallet} description="Net forecast" color="rose" />
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
@@ -139,8 +140,8 @@ export const Dashboard: React.FC = () => {
               <AreaChart data={payrollTrend}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis dataKey="month" stroke="#64748b" fontSize={12} />
-                <YAxis stroke="#64748b" fontSize={12} tickFormatter={(value) => `$${Number(value) / 1000}k`} />
-                <Tooltip formatter={(value) => [`$${Number(value).toLocaleString()}`, 'Payroll']} />
+                <YAxis stroke="#64748b" fontSize={12} tickFormatter={(value) => formatCompactNaira(Number(value))} />
+                <Tooltip formatter={(value) => [formatNaira(Number(value)), 'Payroll']} />
                 <Area type="monotone" dataKey="payroll" stroke="#4f46e5" fill="#c7d2fe" strokeWidth={2} />
               </AreaChart>
             </ResponsiveContainer>
@@ -231,7 +232,7 @@ export const Dashboard: React.FC = () => {
             </div>
           </CardHeader>
           <div className="space-y-3">
-            {['OpenAI assistant', 'n8n workflow engine', 'Slack and email alerts'].map((item) => (
+            {['OpenAI assistant', 'Webhook automations', 'Slack and email alerts'].map((item) => (
               <div key={item} className="flex items-center justify-between rounded-lg border border-slate-200 p-3">
                 <span className="text-sm font-semibold text-slate-700">{item}</span>
                 <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />

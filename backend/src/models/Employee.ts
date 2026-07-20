@@ -1,4 +1,50 @@
-import { Schema, model } from 'mongoose';
+import { Schema, Types, model } from 'mongoose';
+
+export interface IEmployee {
+  name: string;
+  email: string;
+  userId: Types.ObjectId | null;
+  companyId: string;
+  phone: string;
+  address: string;
+  position: string;
+  department: string;
+  salary: number;
+  hireDate: Date;
+  status: 'active' | 'invited' | 'inactive' | 'terminated';
+  invitationToken: string;
+  invitationExpires: Date | null;
+  promotions: {
+    fromPosition: string;
+    toPosition: string;
+    date: Date;
+    reason: string;
+  }[];
+  transfers: {
+    fromDept: string;
+    toDept: string;
+    date: Date;
+    reason: string;
+  }[];
+  warnings: {
+    type: 'verbal' | 'written' | 'final';
+    date: Date;
+    reason: string;
+  }[];
+  suspensions: {
+    startDate: Date;
+    endDate: Date;
+    reason: string;
+    paid: boolean;
+  }[];
+  termination?: {
+    date: Date;
+    reason: string;
+    type: 'resignation' | 'layoff' | 'fired';
+  };
+  performanceRating: number;
+  photoUrl: string;
+}
 
 const employeeSchema = new Schema(
   {
@@ -55,4 +101,4 @@ const employeeSchema = new Schema(
 
 employeeSchema.index({ companyId: 1, email: 1 }, { unique: true });
 
-export const Employee = model('Employee', employeeSchema);
+export const Employee = model<IEmployee>('Employee', employeeSchema);

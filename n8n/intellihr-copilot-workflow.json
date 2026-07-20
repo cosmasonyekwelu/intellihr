@@ -1,0 +1,123 @@
+{
+  "name": "IntelliHR Copilot Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "intellihr-copilot",
+        "responseMode": "responseNode"
+      },
+      "id": "copilot-webhook",
+      "name": "Copilot Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = items[0].json.body || items[0].json;\nconst history = body.recentHistory || [];\nconst historyText = history.map((item) => `User: ${item.userQuestion}\\nAssistant: ${item.aiAnswer}`).join('\\n\\n');\nreturn [{\n  json: {\n    companyId: body.companyId,\n    question: body.question,\n    user: body.user,\n    messages: [\n      {\n        role: 'system',\n        content: 'You are IntelliHR Copilot, a professional HR and payroll workflow assistant. Answer clearly and concisely. Use the tenant context only. If the user asks for actions that require approval or data you do not have, explain the next workflow step.'\n      },\n      {\n        role: 'user',\n        content: `Company ID: ${body.companyId}\\nUser role: ${body.user?.role}\\nRecent conversation:\\n${historyText || 'No recent conversation.'}\\n\\nQuestion: ${body.question}`\n      }\n    ]\n  }\n}];"
+      },
+      "id": "prepare-openai-request",
+      "name": "Prepare Copilot Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.OPENAI_API_KEY}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"model\":\"gpt-4o-mini\",\"messages\":{{$json.messages}},\"temperature\":0.2}"
+      },
+      "id": "openai-chat-completion",
+      "name": "OpenAI Chat Completion",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [760, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = items[0].json;\nconst answer = response.choices?.[0]?.message?.content || 'I could not generate an answer from the Copilot workflow.';\nreturn [{ json: { success: true, answer, source: 'n8n-copilot' } }];"
+      },
+      "id": "format-copilot-response",
+      "name": "Format Copilot Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1020, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{$json}}"
+      },
+      "id": "copilot-response",
+      "name": "Copilot Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1280, 300]
+    }
+  ],
+  "connections": {
+    "Copilot Webhook": {
+      "main": [
+        [
+          {
+            "node": "Prepare Copilot Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Copilot Context": {
+      "main": [
+        [
+          {
+            "node": "OpenAI Chat Completion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Completion": {
+      "main": [
+        [
+          {
+            "node": "Format Copilot Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Copilot Response": {
+      "main": [
+        [
+          {
+            "node": "Copilot Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {}
+}

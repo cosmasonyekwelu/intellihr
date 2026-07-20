@@ -96,6 +96,15 @@ export class N8nWebhookService {
       'Leave Request Notification'
     );
   }
+
+  static async triggerCopilot(payload: WebhookPayload): Promise<any> {
+    return this.postWebhook(
+      'N8N_COPILOT_WEBHOOK_URL',
+      'intellihr-copilot',
+      payload,
+      'IntelliHR Copilot'
+    );
+  }
 }
 
 export const N8nService = N8nWebhookService;

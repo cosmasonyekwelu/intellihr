@@ -1,4 +1,18 @@
-import { Schema, model } from 'mongoose';
+import { Schema, Types, model } from 'mongoose';
+
+export interface IUser {
+  name: string;
+  email: string;
+  phone: string;
+  companyId: string;
+  passwordHash: string;
+  passwordResetTokenHash: string;
+  passwordResetExpires: Date | null;
+  role: 'hr' | 'employee';
+  profileCompleted: boolean;
+  isActive: boolean;
+  employeeId: Types.ObjectId | null;
+}
 
 const userSchema = new Schema(
   {
@@ -21,4 +35,4 @@ const userSchema = new Schema(
   { timestamps: true }
 );
 
-export const User = model('User', userSchema);
+export const User = model<IUser>('User', userSchema);
