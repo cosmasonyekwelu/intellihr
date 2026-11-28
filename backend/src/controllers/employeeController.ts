@@ -271,7 +271,9 @@ export class EmployeeController {
         photoUrl: req.file ? `/uploads/${req.file.filename}` : ''
       });
 
-      N8nService.triggerSlackNewEmployee(newEmployee).catch((err) => {
+      const company = await Company.findOne({ companyId }).select('settings.slackChannel');
+      const slackChannel = company?.settings?.slackChannel || '#hr-alerts';
+      N8nService.triggerSlackNewEmployee(newEmployee, slackChannel).catch((err) => {
         console.error('[Employee Controller] Failed to trigger Slack Webhook:', err.message);
       });
 
@@ -285,8 +287,36 @@ export class EmployeeController {
     try {
       const companyId = EmployeeController.tenant(req);
       const { id } = req.params;
-      const { role, companyId: ignoredCompanyId, userId, ...safeBody } = req.body;
-      const updateData = { ...safeBody };
+
+      const EDITABLE = new Set([
+        'name',
+        'firstName',
+        'lastName',
+        'email',
+        'phone',
+        'department',
+        'position',
+        'salary',
+        'status',
+        'performanceRating',
+        'employmentType',
+        'dateOfBirth',
+        'address',
+        'emergencyContact',
+        'bankDetails'
+      ]);
+
+      const incomingKeys = Object.keys(req.body || {});
+      for (const key of incomingKeys) {
+        if (!EDITABLE.has(key)) {
+          return res.status(400).json({ message: `Field ${key} is not editable` });
+        }
+      }
+
+      const updateData: Record<string, any> = {};
+      for (const key of incomingKeys) {
+        updateData[key] = req.body[key];
+      }
 
       if (req.file) updateData.photoUrl = `/uploads/${req.file.filename}`;
 
@@ -375,25 +405,63 @@ export class EmployeeController {
   static async suspend(req: AuthenticatedRequest, res: Response) {
     try {
       const { startDate, endDate, reason, paid = false } = req.body;
-      if (!startDate || !endDate || !reason) {
-        return res.status(400).json({ message: 'Start date, end date, and reason are required' });
+      if (!startDate || !reason) {
+        return res.status(400).json({ message: 'Start date and reason are required' });
       }
+
+      const parsedStart = new Date(startDate);
+      const parsedEnd = endDate ? new Date(endDate) : null;
 
       const employee = await Employee.findOneAndUpdate(
         { _id: req.params.id, companyId: req.user?.companyId },
-        { $push: { suspensions: { startDate: new Date(startDate), endDate: new Date(endDate), reason, paid: Boolean(paid) } } },
+        { $push: { suspensions: { startDate: parsedStart, endDate: parsedEnd, reason, paid: Boolean(paid) } } },
         { new: true, runValidators: true }
       );
       if (!employee) return res.status(404).json({ message: 'Employee not found' });
 
-      const now = new Date();
-      if (new Date(startDate) <= now && new Date(endDate) >= now && employee.userId) {
-        await User.findOneAndUpdate({ _id: employee.userId, companyId: employee.companyId }, { $set: { isActive: false }, $inc: { tokenVersion: 1 } });
+      // Bounded suspensions are enforced dynamically in authenticateJWT/login so users regain access automatically after endDate.
+      // Only deactivate User directly for indefinite suspensions (no endDate).
+      if (!parsedEnd && employee.userId) {
+        await User.findOneAndUpdate(
+          { _id: employee.userId, companyId: employee.companyId },
+          { $set: { isActive: false }, $inc: { tokenVersion: 1 } }
+        );
       }
 
       res.json({ message: 'Suspension recorded', employee });
     } catch (error: any) {
       res.status(500).json({ message: 'Error suspending employee', error: error.message });
+    }
+  }
+
+  static async reactivate(req: AuthenticatedRequest, res: Response) {
+    try {
+      const companyId = EmployeeController.tenant(req);
+      const employee = await Employee.findOne({ _id: req.params.id, companyId });
+      if (!employee) return res.status(404).json({ message: 'Employee not found' });
+
+      const now = new Date();
+      const closedAt = new Date(now.getTime() - 1000);
+      employee.status = 'active';
+      if (Array.isArray(employee.suspensions)) {
+        employee.suspensions.forEach((s: any) => {
+          if (s.startDate && new Date(s.startDate) <= now && (!s.endDate || new Date(s.endDate) >= now)) {
+            s.endDate = closedAt;
+          }
+        });
+      }
+      await employee.save();
+
+      if (employee.userId) {
+        await User.findOneAndUpdate(
+          { _id: employee.userId, companyId: employee.companyId },
+          { $set: { isActive: true } }
+        );
+      }
+
+      res.json({ message: 'Employee reactivated', employee });
+    } catch (error: any) {
+      res.status(500).json({ message: 'Error reactivating employee', error: error.message });
     }
   }
 

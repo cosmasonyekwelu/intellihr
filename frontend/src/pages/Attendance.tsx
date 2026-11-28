@@ -22,6 +22,7 @@ export const Attendance: React.FC = () => {
   const [todayLog, setTodayLog] = useState<any>(null);
   const user = getCurrentUser();
   const isHR = user?.role === 'hr';
+  const showPersonalClock = !(isHR && !user?.employeeId);
 
   useEffect(() => {
     const timer = window.setInterval(() => setTime(new Date()), 1000);
@@ -40,15 +41,16 @@ export const Attendance: React.FC = () => {
       setRecords(report.logs || []);
       setStats(report.stats || { present: 0, late: 0, absent: 0, total: 0 });
 
-      const startOfToday = new Date();
-      startOfToday.setHours(0, 0, 0, 0);
-      const todaysRecord = report.logs?.find((log: any) => {
-        const logDate = new Date(log.date);
-        logDate.setHours(0, 0, 0, 0);
-        return logDate.getTime() === startOfToday.getTime() && (!user?.employeeId || log.employeeId?._id === user.employeeId);
-      });
-
-      setTodayLog(todaysRecord || null);
+      if (showPersonalClock && user?.employeeId) {
+        const todayKey = today.toISOString().slice(0, 10);
+        const todaysRecord = report.logs?.find((log: any) => {
+          const logKey = new Date(log.date).toISOString().slice(0, 10);
+          return logKey === todayKey && log.employeeId?._id === user.employeeId;
+        });
+        setTodayLog(todaysRecord || null);
+      } else {
+        setTodayLog(null);
+      }
     } catch {
       toast({ type: 'error', title: 'Attendance unavailable' });
     }
@@ -84,13 +86,32 @@ export const Attendance: React.FC = () => {
 
     return Array.from({ length: days }, (_, index) => {
       const day = index + 1;
-      const match = records.find((record) => new Date(record.date).getDate() === day);
-      return { day, status: match?.status || 'none' };
+      const dayRecords = records.filter((record) => new Date(record.date).getUTCDate() === day);
+
+      if (!showPersonalClock) {
+        const presentCount = dayRecords.filter((r) => r.status === 'present' || r.status === 'late').length;
+        const absentCount = dayRecords.filter((r) => r.status === 'absent').length;
+        return {
+          day,
+          status: presentCount > 0 ? 'present' : absentCount > 0 ? 'absent' : 'none',
+          presentCount,
+          totalCount: dayRecords.length
+        };
+      }
+
+      const match = dayRecords[0];
+      return {
+        day,
+        status: match?.status || 'none',
+        presentCount: match && (match.status === 'present' || match.status === 'late') ? 1 : 0,
+        totalCount: dayRecords.length
+      };
     });
-  }, [records]);
+  }, [records, showPersonalClock]);
 
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+      {showPersonalClock && (
       <Card className="h-fit">
         <CardHeader>
           <div>
@@ -135,8 +156,9 @@ export const Attendance: React.FC = () => {
           )}
         </div>
       </Card>
+      )}
 
-      <div className="space-y-6 xl:col-span-2">
+      <div className={`space-y-6 ${showPersonalClock ? 'xl:col-span-2' : 'xl:col-span-3'}`}>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Card><p className="text-sm text-slate-500">Present</p><p className="mt-2 text-3xl font-bold text-emerald-700">{stats.present}</p></Card>
           <Card><p className="text-sm text-slate-500">Late</p><p className="mt-2 text-3xl font-bold text-amber-700">{stats.late}</p></Card>
@@ -146,23 +168,26 @@ export const Attendance: React.FC = () => {
         <Card>
           <CardHeader>
             <div>
-              <CardTitle className="flex items-center gap-2"><CalendarDays className="h-4 w-4 text-indigo-600" /> Monthly heatmap</CardTitle>
-              <CardDescription>Quick status view for the current month.</CardDescription>
+              <CardTitle className="flex items-center gap-2"><CalendarDays className="h-4 w-4 text-indigo-600" /> {showPersonalClock ? 'Monthly heatmap' : 'Company attendance heatmap'}</CardTitle>
+              <CardDescription>{showPersonalClock ? 'Quick status view for the current month.' : 'Daily count of present employees across the company.'}</CardDescription>
             </div>
           </CardHeader>
           <div className="grid grid-cols-7 gap-2">
             {heatmapDays.map((day) => (
               <div
                 key={day.day}
-                title={`Day ${day.day}: ${day.status}`}
-                className={`flex aspect-square items-center justify-center rounded-lg text-xs font-semibold ${
+                title={showPersonalClock ? `Day ${day.day}: ${day.status}` : `Day ${day.day}: ${day.presentCount} present (${day.totalCount} records)`}
+                className={`flex aspect-square flex-col items-center justify-center rounded-lg text-xs font-semibold ${
                   day.status === 'present' ? 'bg-emerald-100 text-emerald-800' :
                     day.status === 'late' ? 'bg-amber-100 text-amber-800' :
                       day.status === 'absent' ? 'bg-rose-100 text-rose-800' :
                         'bg-slate-100 text-slate-400'
                 }`}
               >
-                {day.day}
+                <span>{day.day}</span>
+                {!showPersonalClock && day.presentCount > 0 && (
+                  <span className="text-[10px] font-bold opacity-80">{day.presentCount}p</span>
+                )}
               </div>
             ))}
           </div>

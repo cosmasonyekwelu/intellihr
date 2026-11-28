@@ -11,20 +11,52 @@
       "name": "Employee Invitation Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [240, 300]
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.headers['x-webhook-secret'] }}",
+              "operation": "equal",
+              "value2": "={{ $env.N8N_WEBHOOK_SECRET }}"
+            }
+          ]
+        }
+      },
+      "id": "verify-webhook-secret",
+      "name": "Verify Webhook Secret",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"error\":\"Unauthorized\"}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "unauthorized-response",
+      "name": "Unauthorized Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [680, 480]
     },
     {
       "parameters": {
         "fromEmail": "people@intellihr.com",
         "toEmail": "={{$json.body?.email || $json.email}}",
         "subject": "You're invited to IntelliHR",
-        "html": "<p>Hello {{$json.body?.name || $json.name}},</p><p>You have been invited to join {{$json.body?.company || $json.company}} on IntelliHR.</p><p><a href=\"{{$json.body?.inviteUrl || $json.inviteUrl}}\">Complete your employee registration</a></p><p>This invitation expires in 7 days.</p>"
+        "html": "=<p>Hello {{$json.body?.name || $json.name}},</p><p>You have been invited to join {{$json.body?.company || $json.company}} on IntelliHR.</p><p><a href=\"{{$json.body?.inviteUrl || $json.inviteUrl}}\">Complete your employee registration</a></p><p>This invitation expires in 7 days.</p>"
       },
       "id": "send-invite-email",
       "name": "Send Invitation Email",
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2,
-      "position": [520, 300]
+      "position": [680, 260]
     },
     {
       "parameters": {
@@ -35,7 +67,7 @@
       "name": "Invitation Response",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1,
-      "position": [800, 300]
+      "position": [940, 260]
     }
   ],
   "connections": {
@@ -43,7 +75,25 @@
       "main": [
         [
           {
+            "node": "Verify Webhook Secret",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Webhook Secret": {
+      "main": [
+        [
+          {
             "node": "Send Invitation Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unauthorized Response",
             "type": "main",
             "index": 0
           }

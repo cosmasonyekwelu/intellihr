@@ -6,7 +6,9 @@ const leaveTypeSchema = new Schema(
     name: { type: String, required: true, trim: true },
     allowedDays: { type: Number, required: true, default: -1 },
     carryOver: { type: Boolean, default: false },
-    requiresApproval: { type: Boolean, default: true }
+    maxCarryOver: { type: Number, default: null },
+    requiresApproval: { type: Boolean, default: true },
+    deletedAt: { type: Date, default: null }
   },
   { timestamps: true }
 );

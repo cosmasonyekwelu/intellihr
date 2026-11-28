@@ -5,29 +5,73 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "email-digest",
+        "responseMode": "responseNode",
         "options": {}
       },
       "id": "e2f7b036-7c9c-4613-8d09-b47209772d1b",
       "name": "Backend Leave Digest Webhook",
       "type": "n8n-nodes-base.webhook",
-      "typeVersion": 1,
-      "position": [
-        300,
-        300
-      ]
+      "typeVersion": 2,
+      "position": [200, 300]
     },
     {
       "parameters": {
-        "jsCode": "const body = items[0].json.body || items[0].json;\nconst companyId = body.companyId;\nconst hrEmail = body.hrEmail;\nconst requests = body.requests || [];\nif (!companyId || !hrEmail) {\n  throw new Error('companyId and hrEmail are required for tenant-isolated leave digests');\n}\nconst pending = requests.filter((request) => request.status === 'pending');\nlet html = '<h3>Awaiting Leave Approvals Summary</h3>';\nhtml += '<table border=\"1\" style=\"border-collapse: collapse; width:100%;\">';\nhtml += '<tr><th>Employee</th><th>Leave type</th><th>Duration</th></tr>';\npending.forEach((request) => {\n  html += `<tr><td>${request.employeeName}</td><td>${request.leaveType}</td><td>${request.startDate} to ${request.endDate}</td></tr>`;\n});\nhtml += '</table>';\nreturn [{ json: { companyId, hrEmail, shouldSend: pending.length > 0, htmlContent: html, count: pending.length } }];"
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.headers['x-webhook-secret'] }}",
+              "operation": "equal",
+              "value2": "={{ $env.N8N_WEBHOOK_SECRET }}"
+            }
+          ]
+        }
+      },
+      "id": "verify-webhook-secret",
+      "name": "Verify Webhook Secret",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [420, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"error\":\"Unauthorized\"}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "unauthorized-response",
+      "name": "Unauthorized Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [660, 480]
+    },
+    {
+      "parameters": {
+        "jsCode": "const htmlEscape = (value) => String(value ?? '').replace(/[&<>\"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[char]));\nconst body = items[0].json.body || items[0].json;\nconst companyId = body.companyId;\nconst hrEmail = body.hrEmail;\nconst requests = body.requests || [];\nif (!companyId || !hrEmail) {\n  throw new Error('companyId and hrEmail are required for tenant-isolated leave digests');\n}\nconst pending = requests.filter((request) => request.status === 'pending');\nlet html = '<h3>Awaiting Leave Approvals Summary</h3>';\nhtml += '<table border=\"1\" style=\"border-collapse: collapse; width:100%;\">';\nhtml += '<tr><th>Employee</th><th>Leave type</th><th>Duration</th></tr>';\npending.forEach((request) => {\n  html += `<tr><td>${htmlEscape(request.employeeName)}</td><td>${htmlEscape(request.leaveType)}</td><td>${htmlEscape(request.startDate)} to ${htmlEscape(request.endDate)}</td></tr>`;\n});\nhtml += '</table>';\nreturn [{ json: { companyId, hrEmail, shouldSend: pending.length > 0, htmlContent: html, count: pending.length } }];"
       },
       "id": "e3f7b036-7c9c-4613-8d09-b47209772d1c",
       "name": "Format Tenant Digest HTML",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        560,
-        300
-      ]
+      "position": [660, 260]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.shouldSend }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "should-send-digest",
+      "name": "Should Send Digest",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [900, 260]
     },
     {
       "parameters": {
@@ -39,10 +83,29 @@
       "name": "Mail Tenant HR Manager",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2,
-      "position": [
-        820,
-        300
-      ]
+      "position": [1140, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"success\":true,\"sent\":true}"
+      },
+      "id": "digest-sent-response",
+      "name": "Digest Sent Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1380, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"success\":true,\"sent\":false}"
+      },
+      "id": "digest-skipped-response",
+      "name": "Digest Skipped Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1140, 380]
     }
   ],
   "connections": {
@@ -50,7 +113,25 @@
       "main": [
         [
           {
+            "node": "Verify Webhook Secret",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Webhook Secret": {
+      "main": [
+        [
+          {
             "node": "Format Tenant Digest HTML",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unauthorized Response",
             "type": "main",
             "index": 0
           }
@@ -61,7 +142,36 @@
       "main": [
         [
           {
+            "node": "Should Send Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Should Send Digest": {
+      "main": [
+        [
+          {
             "node": "Mail Tenant HR Manager",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Digest Skipped Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mail Tenant HR Manager": {
+      "main": [
+        [
+          {
+            "node": "Digest Sent Response",
             "type": "main",
             "index": 0
           }

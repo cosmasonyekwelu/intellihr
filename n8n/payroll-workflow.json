@@ -5,16 +5,46 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "payroll-trigger",
+        "responseMode": "responseNode",
         "options": {}
       },
       "id": "e2f7b036-7c9c-4613-8d09-b47209772d1a",
       "name": "Backend Payroll Webhook",
       "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 360]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.headers['x-webhook-secret'] }}",
+              "operation": "equal",
+              "value2": "={{ $env.N8N_WEBHOOK_SECRET }}"
+            }
+          ]
+        }
+      },
+      "id": "verify-webhook-secret",
+      "name": "Verify Webhook Secret",
+      "type": "n8n-nodes-base.if",
       "typeVersion": 1,
-      "position": [
-        250,
-        360
-      ]
+      "position": [420, 360]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"error\":\"Unauthorized\"}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "unauthorized-response",
+      "name": "Unauthorized Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [660, 520]
     },
     {
       "parameters": {
@@ -24,41 +54,30 @@
       "name": "Use Company-Scoped Payroll Records",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        500,
-        360
-      ]
-    },
-    {
-      "parameters": {
-        "operation": "generate",
-        "documentName": "Payslip",
-        "text": "=Company: {{ $json.companyId }}\nName: {{ $json.name }}\nPeriod: {{ $json.month }}/{{ $json.year }}\nGross Pay: {{ $json.grossSalary }}\nBonuses: {{ $json.bonuses }}\nNet Pay: {{ $json.netSalary }}"
-      },
-      "id": "e1f7b036-7c9c-4613-8d09-b47209772d1d",
-      "name": "Generate Payslip PDF",
-      "type": "n8n-nodes-base.pdfKit",
-      "typeVersion": 1,
-      "position": [
-        750,
-        360
-      ]
+      "position": [660, 300]
     },
     {
       "parameters": {
         "sendTo": "={{ $json.email }}",
-        "subject": "Your monthly payslip",
-        "message": "Hello {{ $json.name }}, your payslip is attached.",
-        "attachments": "Payslip"
+        "subject": "=Your monthly payslip for {{ $json.month }}/{{ $json.year }}",
+        "message": "=Hello {{ $json.name }}, your payslip for {{ $json.month }}/{{ $json.year }} is ready. Gross: {{ $json.grossSalary }}, Bonuses: {{ $json.bonuses }}, Net: {{ $json.netSalary }}. Sign in to IntelliHR to download your PDF payslip."
       },
       "id": "f1f7b036-7c9c-4613-8d09-b47209772d1e",
-      "name": "Send Payslip Email",
+      "name": "Send Payslip Notification Email",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2,
-      "position": [
-        1000,
-        360
-      ]
+      "position": [920, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"success\":true}"
+      },
+      "id": "payroll-response",
+      "name": "Payroll Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1160, 300]
     }
   ],
   "connections": {
@@ -66,7 +85,25 @@
       "main": [
         [
           {
+            "node": "Verify Webhook Secret",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Webhook Secret": {
+      "main": [
+        [
+          {
             "node": "Use Company-Scoped Payroll Records",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unauthorized Response",
             "type": "main",
             "index": 0
           }
@@ -77,18 +114,18 @@
       "main": [
         [
           {
-            "node": "Generate Payslip PDF",
+            "node": "Send Payslip Notification Email",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Generate Payslip PDF": {
+    "Send Payslip Notification Email": {
       "main": [
         [
           {
-            "node": "Send Payslip Email",
+            "node": "Payroll Response",
             "type": "main",
             "index": 0
           }

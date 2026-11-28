@@ -23,6 +23,45 @@ apiClient.interceptors.request.use(
   }
 );
 
+// Response interceptor (M5):
+// Uses window.location.assign('/login') for full-state session reset outside React Router context.
+// Excludes /auth/* requests so failed logins or resets never cause a redirect loop.
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error?.response?.status;
+    const requestUrl = String(error?.config?.url || '');
+    const isAuthPath = requestUrl.includes('/auth/');
+    const message = String(error?.response?.data?.message || '');
+
+    if (!isAuthPath) {
+      const isInactive403 =
+        status === 403 &&
+        (message.toLowerCase().includes('not active') || message.toLowerCase().includes('suspended'));
+
+      if (status === 401 || isInactive403) {
+        localStorage.removeItem('intellihr_token');
+        localStorage.removeItem('intellihr_user');
+        if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+          window.location.assign('/login');
+        }
+      } else if (status === 403 && typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('intellihr:toast', {
+            detail: {
+              type: 'error',
+              title: 'Access denied',
+              message: message || 'You do not have permission to perform this action.'
+            }
+          })
+        );
+      }
+    }
+
+    return Promise.reject(error);
+  }
+);
+
 // API Mappings
 export const api = {
   // Auth
@@ -166,12 +205,20 @@ export const api = {
       const response = await apiClient.put(`/leave/${id}/reject`);
       return response.data;
     },
+    summary: async () => {
+      const response = await apiClient.get('/leave/summary');
+      return response.data;
+    },
   },
 
   // Payroll
   payroll: {
     list: async (params: { month: number; year: number }) => {
       const response = await apiClient.get('/payroll', { params });
+      return response.data;
+    },
+    summary: async (months: number = 6) => {
+      const response = await apiClient.get('/payroll/summary', { params: { months } });
       return response.data;
     },
     run: async (data: { month: number; year: number }) => {

@@ -5,52 +5,74 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "whatsapp-webhook",
+        "responseMode": "responseNode",
         "options": {}
       },
       "id": "w1f7b036-7c9c-4613-8d09-b47209772d1a",
       "name": "Twilio Webhook Trigger",
       "type": "n8n-nodes-base.webhook",
-      "typeVersion": 1,
-      "position": [
-        200,
-        300
-      ]
+      "typeVersion": 2,
+      "position": [200, 300]
     },
     {
       "parameters": {
-        "resource": "chat",
-        "model": "gpt-4o-mini",
-        "prompt": "={{ $json.body.Body }}",
-        "options": {
-          "systemMessage": "You are a helpful HR and payroll bot. Return concise, professional answers."
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.headers['x-webhook-secret'] }}",
+              "operation": "equal",
+              "value2": "={{ $env.N8N_WEBHOOK_SECRET }}"
+            }
+          ]
         }
       },
-      "id": "w2f7b036-7c9c-4613-8d09-b47209772d1b",
-      "name": "OpenAI Agent Query",
-      "type": "n8n-nodes-base.openAi",
+      "id": "verify-webhook-secret",
+      "name": "Verify Webhook Secret",
+      "type": "n8n-nodes-base.if",
       "typeVersion": 1,
-      "position": [
-        400,
-        300
-      ]
+      "position": [420, 300]
     },
     {
       "parameters": {
-        "url": "http://localhost:5000/api/ai/ask",
+        "respondWith": "json",
+        "responseBody": "{\"error\":\"Unauthorized\"}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "unauthorized-response",
+      "name": "Unauthorized Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [660, 480]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.N8N_COPILOT_WEBHOOK_URL || 'http://localhost:5678/webhook/intellihr-copilot' }}",
         "method": "POST",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Webhook-Secret",
+              "value": "={{ $env.N8N_WEBHOOK_SECRET }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"question\": \"{{ $json.body.Body }}\"\n}",
+        "jsonBody": "={{ JSON.stringify({ question: $json.body.Body, companyId: $json.body.companyId || '', user: { role: 'employee' }, recentHistory: [] }) }}",
         "options": {}
       },
       "id": "w3f7b036-7c9c-4613-8d09-b47209772d1c",
-      "name": "Ask Local DB AI Router",
+      "name": "Forward to IntelliHR Copilot Webhook",
       "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.1,
-      "position": [
-        600,
-        300
-      ]
+      "typeVersion": 4.2,
+      "position": [660, 260]
     },
     {
       "parameters": {
@@ -61,10 +83,18 @@
       "name": "Twilio WhatsApp Dispatch",
       "type": "n8n-nodes-base.twilio",
       "typeVersion": 2,
-      "position": [
-        800,
-        300
-      ]
+      "position": [920, 260]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"success\":true}"
+      },
+      "id": "whatsapp-response",
+      "name": "WhatsApp Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1160, 260]
     }
   ],
   "connections": {
@@ -72,18 +102,47 @@
       "main": [
         [
           {
-            "node": "Ask Local DB AI Router",
+            "node": "Verify Webhook Secret",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Ask Local DB AI Router": {
+    "Verify Webhook Secret": {
+      "main": [
+        [
+          {
+            "node": "Forward to IntelliHR Copilot Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unauthorized Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Forward to IntelliHR Copilot Webhook": {
       "main": [
         [
           {
             "node": "Twilio WhatsApp Dispatch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Twilio WhatsApp Dispatch": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp Response",
             "type": "main",
             "index": 0
           }

@@ -27,21 +27,6 @@ import { api } from '../services/api';
 import { getCurrentUser } from '../services/auth';
 import { formatCompactNaira, formatNaira } from '../utils/currency';
 
-const payrollTrend = [
-  { month: 'Jan', payroll: 31800000 },
-  { month: 'Feb', payroll: 34200000 },
-  { month: 'Mar', payroll: 33750000 },
-  { month: 'Apr', payroll: 36100000 },
-  { month: 'May', payroll: 38300000 },
-  { month: 'Jun', payroll: 39800000 }
-];
-
-const leaveMix = [
-  { type: 'Annual', count: 12 },
-  { type: 'Sick', count: 5 },
-  { type: 'Unpaid', count: 3 }
-];
-
 export const Dashboard: React.FC = () => {
   const user = getCurrentUser();
   const isHR = user?.role === 'hr';
@@ -52,6 +37,8 @@ export const Dashboard: React.FC = () => {
     pendingLeaves: 0,
     payrollSpending: 0
   });
+  const [payrollTrend, setPayrollTrend] = useState<Array<{ month: string; gross: number; net: number }>>([]);
+  const [leaveMix, setLeaveMix] = useState<Array<{ leaveTypeId: string; name: string; count: number }>>([]);
   const [pendingRequests, setPendingRequests] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -60,8 +47,12 @@ export const Dashboard: React.FC = () => {
       setLoading(true);
 
       if (isHR) {
-        const empData = await api.employees.list({ limit: 100 });
-        const leaveData = await api.leaves.list({ status: 'pending' });
+        const [empData, leaveData, payrollSummaryData, leaveSummaryData] = await Promise.all([
+          api.employees.list({ limit: 100 }),
+          api.leaves.list({ status: 'pending' }),
+          api.payroll.summary(6),
+          api.leaves.summary()
+        ]);
         const today = new Date();
         const payrollData = await api.payroll.list({ month: today.getMonth() + 1, year: today.getFullYear() });
 
@@ -69,6 +60,8 @@ export const Dashboard: React.FC = () => {
           empData.employees?.reduce((sum: number, employee: any) => sum + employee.salary, 0) ||
           0;
 
+        setPayrollTrend(payrollSummaryData.summary || []);
+        setLeaveMix(leaveSummaryData.summary || []);
         setPendingRequests(leaveData.requests || []);
         setStats({
           totalEmployees: empData.total || 0,
@@ -77,8 +70,13 @@ export const Dashboard: React.FC = () => {
           payrollSpending: monthlySpending
         });
       } else {
-        const leaveData = await api.leaves.list();
-        const empData = await api.employees.list({});
+        const [leaveData, empData, leaveSummaryData] = await Promise.all([
+          api.leaves.list(),
+          api.employees.list({}),
+          api.leaves.summary()
+        ]);
+        setLeaveMix(leaveSummaryData.summary || []);
+        setPayrollTrend([]);
         setStats({
           totalEmployees: 1,
           activeEmployees: empData.employees?.[0]?.status === 'active' ? 1 : 0,
@@ -129,38 +127,40 @@ export const Dashboard: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
-          <CardHeader>
-            <div>
-              <CardTitle>Payroll trend</CardTitle>
-              <CardDescription>Monthly payroll movement for finance review.</CardDescription>
+        {isHR && (
+          <Card className="xl:col-span-2">
+            <CardHeader>
+              <div>
+                <CardTitle>Payroll trend</CardTitle>
+                <CardDescription>Monthly net payroll movement across the last 6 months.</CardDescription>
+              </div>
+            </CardHeader>
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={payrollTrend}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="month" stroke="#64748b" fontSize={12} />
+                  <YAxis stroke="#64748b" fontSize={12} tickFormatter={(value) => formatCompactNaira(Number(value))} />
+                  <Tooltip formatter={(value) => [formatNaira(Number(value)), 'Net Payroll']} />
+                  <Area type="monotone" dataKey="net" stroke="#4f46e5" fill="#c7d2fe" strokeWidth={2} />
+                </AreaChart>
+              </ResponsiveContainer>
             </div>
-          </CardHeader>
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={payrollTrend}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="month" stroke="#64748b" fontSize={12} />
-                <YAxis stroke="#64748b" fontSize={12} tickFormatter={(value) => formatCompactNaira(Number(value))} />
-                <Tooltip formatter={(value) => [formatNaira(Number(value)), 'Payroll']} />
-                <Area type="monotone" dataKey="payroll" stroke="#4f46e5" fill="#c7d2fe" strokeWidth={2} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
+          </Card>
+        )}
 
-        <Card>
+        <Card className={isHR ? '' : 'xl:col-span-3'}>
           <CardHeader>
             <div>
               <CardTitle>Leave by type</CardTitle>
-              <CardDescription>Requests grouped by category.</CardDescription>
+              <CardDescription>Requests grouped by leave policy.</CardDescription>
             </div>
           </CardHeader>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={leaveMix}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="type" stroke="#64748b" fontSize={12} />
+                <XAxis dataKey="name" stroke="#64748b" fontSize={12} />
                 <YAxis allowDecimals={false} stroke="#64748b" fontSize={12} />
                 <Tooltip />
                 <Bar dataKey="count" fill="#4f46e5" radius={[6, 6, 0, 0]} />
@@ -204,7 +204,7 @@ export const Dashboard: React.FC = () => {
                           <p className="font-semibold text-slate-950">{request.employeeId?.name || 'Unknown'}</p>
                           <p className="text-xs text-slate-500">{request.employeeId?.position}</p>
                         </Td>
-                        <Td className="capitalize">{request.type}</Td>
+                        <Td className="capitalize">{request.leaveTypeId?.name || 'Leave'}</Td>
                         <Td>{new Date(request.startDate).toLocaleDateString()} - {new Date(request.endDate).toLocaleDateString()}</Td>
                         <Td className="text-right">
                           <div className="inline-flex gap-2">

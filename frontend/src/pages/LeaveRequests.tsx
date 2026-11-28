@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { CalendarDays, HelpCircle, Send } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Card, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
@@ -16,6 +17,8 @@ const statusTone: Record<string, string> = {
 };
 
 export const LeaveRequests: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  const focusedRequestId = searchParams.get('focus') || '';
   const { toast } = useToast();
   const [requests, setRequests] = useState<any[]>([]);
   const [leaveTypes, setLeaveTypes] = useState<any[]>([]);
@@ -158,7 +161,14 @@ export const LeaveRequests: React.FC = () => {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {requests.map((request) => (
-                    <tr key={request._id} className="transition hover:bg-slate-50">
+                    <tr
+                      key={request._id}
+                      className={`transition hover:bg-slate-50 ${
+                        focusedRequestId && focusedRequestId === request._id
+                          ? 'bg-indigo-50 ring-1 ring-inset ring-indigo-300'
+                          : ''
+                      }`}
+                    >
                       {isHR && (
                         <Td>
                           <p className="font-semibold text-slate-950">{request.employeeId?.name || 'Unknown'}</p>

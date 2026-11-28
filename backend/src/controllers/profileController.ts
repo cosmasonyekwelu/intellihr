@@ -34,11 +34,27 @@ export class ProfileController {
 
       let employee = null;
       if (req.user?.employeeId) {
-        employee = await Employee.findOneAndUpdate(
-          { _id: req.user.employeeId, companyId: req.user.companyId },
-          { ...(phone !== undefined ? { phone } : {}), ...(address !== undefined ? { address } : {}) },
-          { new: true }
-        );
+        const employeeUpdate: Record<string, any> = {
+          ...(name ? { name } : {}),
+          ...(phone !== undefined ? { phone } : {}),
+          ...(address !== undefined ? { address } : {})
+        };
+
+        // Keep Employee.name synced with User.name so HR directory views reflect profile updates.
+        // Update sequentially with one retry on failure to handle non-replica-set MongoDB deployments.
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          try {
+            employee = await Employee.findOneAndUpdate(
+              { _id: req.user.employeeId, companyId: req.user.companyId },
+              employeeUpdate,
+              { new: true }
+            );
+            break;
+          } catch (syncError: any) {
+            console.error(`[Profile Controller] Employee profile sync attempt ${attempt} failed:`, syncError.message);
+            if (attempt === 2) throw syncError;
+          }
+        }
       }
 
       let company = null;

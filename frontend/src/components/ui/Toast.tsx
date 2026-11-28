@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 
 type ToastType = 'success' | 'error' | 'info';
@@ -40,6 +40,17 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setItems((current) => [...current, { ...nextToast, id }]);
     window.setTimeout(() => removeToast(id), 4500);
   }, [removeToast]);
+
+  useEffect(() => {
+    const handleGlobalToast = (event: Event) => {
+      const customEvent = event as CustomEvent<Omit<Toast, 'id'>>;
+      if (customEvent.detail?.title) {
+        toast(customEvent.detail);
+      }
+    };
+    window.addEventListener('intellihr:toast', handleGlobalToast);
+    return () => window.removeEventListener('intellihr:toast', handleGlobalToast);
+  }, [toast]);
 
   const value = useMemo(() => ({ toast }), [toast]);
 

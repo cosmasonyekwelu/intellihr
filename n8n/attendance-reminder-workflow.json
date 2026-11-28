@@ -11,7 +11,39 @@
       "name": "Attendance Reminder Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [240, 300]
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.headers['x-webhook-secret'] }}",
+              "operation": "equal",
+              "value2": "={{ $env.N8N_WEBHOOK_SECRET }}"
+            }
+          ]
+        }
+      },
+      "id": "verify-webhook-secret",
+      "name": "Verify Webhook Secret",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [420, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"error\":\"Unauthorized\"}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "unauthorized-response",
+      "name": "Unauthorized Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [660, 480]
     },
     {
       "parameters": {
@@ -34,7 +66,7 @@
           "parameters": [
             {
               "name": "Authorization",
-              "value": "Bearer {{$env.INTELLIHR_SERVICE_TOKEN}}"
+              "value": "=Bearer {{$env.INTELLIHR_SERVICE_TOKEN}}"
             }
           ]
         }
@@ -43,7 +75,7 @@
       "name": "Fetch Attendance Report",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [520, 300]
+      "position": [660, 260]
     },
     {
       "parameters": {
@@ -54,7 +86,7 @@
       "name": "Reminder Response",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1,
-      "position": [800, 300]
+      "position": [920, 260]
     }
   ],
   "connections": {
@@ -62,7 +94,25 @@
       "main": [
         [
           {
+            "node": "Verify Webhook Secret",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Webhook Secret": {
+      "main": [
+        [
+          {
             "node": "Fetch Attendance Report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unauthorized Response",
             "type": "main",
             "index": 0
           }

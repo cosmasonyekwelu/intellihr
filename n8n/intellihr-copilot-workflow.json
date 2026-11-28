@@ -11,17 +11,49 @@
       "name": "Copilot Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [220, 300]
+      "position": [180, 300]
     },
     {
       "parameters": {
-        "jsCode": "const body = items[0].json.body || items[0].json;\nconst history = body.recentHistory || [];\nconst historyText = history.map((item) => `User: ${item.userQuestion}\\nAssistant: ${item.aiAnswer}`).join('\\n\\n');\nreturn [{\n  json: {\n    companyId: body.companyId,\n    question: body.question,\n    user: body.user,\n    messages: [\n      {\n        role: 'system',\n        content: 'You are IntelliHR Copilot, a professional HR and payroll workflow assistant. Answer clearly and concisely. Use the tenant context only. If the user asks for actions that require approval or data you do not have, explain the next workflow step.'\n      },\n      {\n        role: 'user',\n        content: `Company ID: ${body.companyId}\\nUser role: ${body.user?.role}\\nRecent conversation:\\n${historyText || 'No recent conversation.'}\\n\\nQuestion: ${body.question}`\n      }\n    ]\n  }\n}];"
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.headers['x-webhook-secret'] }}",
+              "operation": "equal",
+              "value2": "={{ $env.N8N_WEBHOOK_SECRET }}"
+            }
+          ]
+        }
+      },
+      "id": "verify-webhook-secret",
+      "name": "Verify Webhook Secret",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [400, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"error\":\"Unauthorized\"}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "unauthorized-response",
+      "name": "Unauthorized Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [640, 480]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = items[0].json.body || items[0].json;\nconst history = body.recentHistory || [];\nconst historyText = history.map((item) => `User: ${item.userQuestion}\\nAssistant: ${item.aiAnswer}`).join('\\n\\n');\nreturn [{\n  json: {\n    companyId: body.companyId,\n    question: body.question,\n    user: body.user,\n    messages: [\n      {\n        role: 'system',\n        content: 'You are IntelliHR Copilot, a stateless HR and payroll workflow assistant. Answer clearly and concisely using only the provided tenant conversation context. If the user asks for actions that require approval or data not present in context, explain the next workflow step.'\n      },\n      {\n        role: 'user',\n        content: `Company ID: ${body.companyId}\\nUser role: ${body.user?.role}\\nRecent conversation:\\n${historyText || 'No recent conversation.'}\\n\\nQuestion: ${body.question}`\n      }\n    ]\n  }\n}];"
       },
       "id": "prepare-openai-request",
       "name": "Prepare Copilot Context",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [480, 300]
+      "position": [640, 260]
     },
     {
       "parameters": {
@@ -42,13 +74,13 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\"model\":\"gpt-4o-mini\",\"messages\":{{$json.messages}},\"temperature\":0.2}"
+        "jsonBody": "={\"model\":\"gpt-4o-mini\",\"messages\":{{JSON.stringify($json.messages)}},\"temperature\":0.2}"
       },
       "id": "openai-chat-completion",
       "name": "OpenAI Chat Completion",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [760, 300]
+      "position": [900, 260]
     },
     {
       "parameters": {
@@ -58,7 +90,7 @@
       "name": "Format Copilot Response",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1020, 300]
+      "position": [1160, 260]
     },
     {
       "parameters": {
@@ -69,7 +101,7 @@
       "name": "Copilot Response",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1,
-      "position": [1280, 300]
+      "position": [1400, 260]
     }
   ],
   "connections": {
@@ -77,7 +109,25 @@
       "main": [
         [
           {
+            "node": "Verify Webhook Secret",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Webhook Secret": {
+      "main": [
+        [
+          {
             "node": "Prepare Copilot Context",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unauthorized Response",
             "type": "main",
             "index": 0
           }

@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { User } from '../models/User';
+import { Employee } from '../models/Employee';
 
 export interface AuthenticatedRequest extends Request {
   file?: any;
@@ -53,6 +54,23 @@ export const authenticateJWT = (req: AuthenticatedRequest, res: Response, next: 
       const tokenVersion = typeof decoded.tokenVersion === 'number' ? decoded.tokenVersion : 0;
       if (tokenVersion !== currentVersion) {
         return res.status(401).json({ message: 'Account is not active' });
+      }
+
+      if (decoded.employeeId) {
+        const now = new Date();
+        const employee = await Employee.findOne({
+          _id: decoded.employeeId,
+          companyId: decoded.companyId
+        }).select('suspensions');
+        const activeSuspension = employee?.suspensions?.find(
+          (s: any) =>
+            s.startDate &&
+            new Date(s.startDate) <= now &&
+            (!s.endDate || new Date(s.endDate) >= now)
+        );
+        if (activeSuspension) {
+          return res.status(403).json({ message: 'Account is currently suspended' });
+        }
       }
 
       req.user = {

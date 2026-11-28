@@ -91,7 +91,9 @@ export class AuthController {
         name: companyName,
         settings: {
           timezone: req.body.timezone || 'Africa/Lagos',
-          currency: req.body.currency || 'NGN'
+          currency: req.body.currency || 'NGN',
+          highPerformerBonus: 50000,
+          slackChannel: req.body.slackChannel || '#hr-alerts'
         }
       });
 
@@ -140,6 +142,20 @@ export class AuthController {
 
       if (!user.isActive) {
         return res.status(403).json({ message: 'Account is not active' });
+      }
+
+      const emp: any = user.employeeId;
+      if (emp && Array.isArray(emp.suspensions)) {
+        const now = new Date();
+        const activeSuspension = emp.suspensions.find(
+          (s: any) =>
+            s.startDate &&
+            new Date(s.startDate) <= now &&
+            (!s.endDate || new Date(s.endDate) >= now)
+        );
+        if (activeSuspension) {
+          return res.status(403).json({ message: 'Account is currently suspended' });
+        }
       }
 
       const isMatch = await bcrypt.compare(password, user.passwordHash);

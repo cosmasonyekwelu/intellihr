@@ -13,6 +13,57 @@ const countDays = (startDate: Date, endDate: Date) => {
   return Math.max(1, Math.floor((end.getTime() - start.getTime()) / msPerDay) + 1);
 };
 
+const computeAvailableBalance = async (params: {
+  companyId: string;
+  employeeId: any;
+  leaveType: any;
+  year: number;
+  excludeRequestId?: any;
+}) => {
+  const { companyId, employeeId, leaveType, year, excludeRequestId } = params;
+  if (leaveType.allowedDays < 0) {
+    return { unlimited: true, available: Number.POSITIVE_INFINITY, used: 0 };
+  }
+
+  const yearStart = new Date(year, 0, 1);
+  const yearEnd = new Date(year, 11, 31, 23, 59, 59, 999);
+
+  const usedQuery: any = {
+    companyId,
+    employeeId,
+    leaveTypeId: leaveType._id,
+    status: { $in: ['approved', 'pending'] },
+    startDate: { $gte: yearStart, $lte: yearEnd }
+  };
+  if (excludeRequestId) {
+    usedQuery._id = { $ne: excludeRequestId };
+  }
+
+  const existing = await LeaveRequest.find(usedQuery);
+  const used = existing.reduce((total, request) => total + countDays(request.startDate, request.endDate), 0);
+
+  let carryOverDays = 0;
+  if (leaveType.carryOver) {
+    const prevStart = new Date(year - 1, 0, 1);
+    const prevEnd = new Date(year - 1, 11, 31, 23, 59, 59, 999);
+    const prevApproved = await LeaveRequest.find({
+      companyId,
+      employeeId,
+      leaveTypeId: leaveType._id,
+      status: 'approved',
+      startDate: { $gte: prevStart, $lte: prevEnd }
+    });
+    const prevUsed = prevApproved.reduce((total, request) => total + countDays(request.startDate, request.endDate), 0);
+    // Only carry over unused days if the employee actually had prior-year leave activity or explicit maxCarryOver
+    const unusedPrev = prevApproved.length > 0 ? Math.max(0, leaveType.allowedDays - prevUsed) : 0;
+    const maxCarry = typeof leaveType.maxCarryOver === 'number' ? leaveType.maxCarryOver : leaveType.allowedDays;
+    carryOverDays = Math.min(unusedPrev, maxCarry);
+  }
+
+  const available = leaveType.allowedDays + carryOverDays - used;
+  return { unlimited: false, available, used };
+};
+
 export class LeaveController {
   static async submitRequest(req: AuthenticatedRequest, res: Response) {
     try {
@@ -25,7 +76,7 @@ export class LeaveController {
         return res.status(400).json({ message: 'Leave type, dates, and reason are required.' });
       }
 
-      const leaveType = await LeaveType.findOne({ _id: leaveTypeId, companyId });
+      const leaveType = await LeaveType.findOne({ _id: leaveTypeId, companyId, deletedAt: null });
       if (!leaveType) return res.status(404).json({ message: 'Leave type not found.' });
 
       const start = new Date(startDate);
@@ -33,21 +84,18 @@ export class LeaveController {
       if (end < start) return res.status(400).json({ message: 'End date cannot be before start date.' });
 
       if (leaveType.allowedDays >= 0) {
-        const yearStart = new Date(start.getFullYear(), 0, 1);
-        const yearEnd = new Date(start.getFullYear(), 11, 31, 23, 59, 59);
-        const approved = await LeaveRequest.find({
+        const balance = await computeAvailableBalance({
           companyId,
           employeeId,
-          leaveTypeId,
-          status: 'approved',
-          startDate: { $gte: yearStart, $lte: yearEnd }
+          leaveType,
+          year: start.getFullYear()
         });
-        const usedDays = approved.reduce((total, request) => total + countDays(request.startDate, request.endDate), 0);
         const requestedDays = countDays(start, end);
 
-        if (usedDays + requestedDays > leaveType.allowedDays) {
+        if (!balance.unlimited && requestedDays > balance.available) {
           return res.status(400).json({
-            message: `Insufficient ${leaveType.name} balance. Remaining days: ${Math.max(0, leaveType.allowedDays - usedDays)}`
+            message: 'Insufficient leave balance',
+            remainingDays: Math.max(0, balance.available)
           });
         }
       }
@@ -77,6 +125,7 @@ export class LeaveController {
           startDate: start.toISOString(),
           endDate: end.toISOString(),
           reason,
+          frontendUrl: process.env.FRONTEND_URL || 'http://localhost:3000',
           hrEmails: hrUsers.map((user) => user.email)
         }).catch((error) => {
           console.error('[Leave] Failed to trigger leave notification webhook:', error.message);
@@ -111,6 +160,23 @@ export class LeaveController {
       if (!request) return res.status(404).json({ message: 'Leave request not found.' });
       if (request.status !== 'pending') {
         return res.status(400).json({ message: `Leave request is already ${request.status}.` });
+      }
+
+      if (status === 'approved') {
+        const leaveType = await LeaveType.findOne({ _id: request.leaveTypeId, companyId: request.companyId });
+        if (leaveType && leaveType.allowedDays >= 0) {
+          const balance = await computeAvailableBalance({
+            companyId: request.companyId,
+            employeeId: request.employeeId,
+            leaveType,
+            year: request.startDate.getFullYear(),
+            excludeRequestId: request._id
+          });
+          const requestedDays = countDays(request.startDate, request.endDate);
+          if (!balance.unlimited && requestedDays > balance.available) {
+            return res.status(409).json({ message: 'Balance changed since submission' });
+          }
+        }
       }
 
       request.status = status;
@@ -151,5 +217,39 @@ export class LeaveController {
   static async pending(req: AuthenticatedRequest, res: Response) {
     req.query.status = 'pending';
     return LeaveController.getRequests(req, res);
+  }
+
+  static async getSummary(req: AuthenticatedRequest, res: Response) {
+    try {
+      const companyId = req.user?.companyId;
+      if (!companyId) return res.status(401).json({ message: 'Unauthorized tenant session' });
+
+      const query: any = { companyId };
+      if (req.user?.role === 'employee') {
+        query.employeeId = req.user.employeeId;
+      }
+
+      const requests = await LeaveRequest.find(query)
+        .populate('leaveTypeId', 'name')
+        .select('leaveTypeId')
+        .lean();
+
+      const counts = new Map<string, { leaveTypeId: string; name: string; count: number }>();
+      for (const reqDoc of requests) {
+        const lt: any = reqDoc.leaveTypeId;
+        const id = lt?._id ? String(lt._id) : 'unknown';
+        const name = lt?.name || 'Leave';
+        const existing = counts.get(id);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          counts.set(id, { leaveTypeId: id, name, count: 1 });
+        }
+      }
+
+      res.json({ summary: Array.from(counts.values()) });
+    } catch (error: any) {
+      res.status(500).json({ message: 'Error fetching leave summary', error: error.message });
+    }
   }
 }

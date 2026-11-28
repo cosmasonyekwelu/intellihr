@@ -20,6 +20,7 @@ router.post('/:id/promote', authenticateJWT as any, requireRoles(['hr']) as any,
 router.post('/:id/transfer', authenticateJWT as any, requireRoles(['hr']) as any, EmployeeController.transfer as any);
 router.post('/:id/warning', authenticateJWT as any, requireRoles(['hr']) as any, EmployeeController.warn as any);
 router.post('/:id/suspend', authenticateJWT as any, requireRoles(['hr']) as any, EmployeeController.suspend as any);
+router.post('/:id/reactivate', authenticateJWT as any, requireRoles(['hr']) as any, EmployeeController.reactivate as any);
 router.post('/:id/terminate', authenticateJWT as any, requireRoles(['hr']) as any, EmployeeController.terminate as any);
 
 router.get('/:id/offer-letter', authenticateJWT as any, requireRoles(['hr']) as any, EmployeeController.generateOfferLetter as any);

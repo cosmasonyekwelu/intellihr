@@ -3,8 +3,18 @@ import axios from 'axios';
 type WebhookPayload = Record<string, any>;
 
 export class N8nWebhookService {
+  private static warnedMissingSecret = false;
+
   private static getHeaders() {
-    return { 'Content-Type': 'application/json' };
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    const secret = process.env.N8N_WEBHOOK_SECRET;
+    if (secret) {
+      headers['X-Webhook-Secret'] = secret;
+    } else if (!this.warnedMissingSecret) {
+      this.warnedMissingSecret = true;
+      console.warn('[n8n Webhook] WARNING: N8N_WEBHOOK_SECRET is not set. Outbound webhooks are unsigned.');
+    }
+    return headers;
   }
 
   private static getWebhookUrl(envKey: string, path: string) {
@@ -43,11 +53,11 @@ export class N8nWebhookService {
     );
   }
 
-  static async triggerSlackNewEmployee(employeeData: any): Promise<any> {
+  static async triggerSlackNewEmployee(employeeData: any, channel: string = '#hr-alerts'): Promise<any> {
     return this.postWebhook(
       'N8N_SLACK_WEBHOOK_URL',
       'slack-alerts',
-      { employee: employeeData },
+      { employee: employeeData, channel },
       'Slack New Employee Alert'
     );
   }
