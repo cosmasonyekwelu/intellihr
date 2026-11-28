@@ -1,6 +1,8 @@
 import { Response } from 'express';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import PDFDocument from 'pdfkit';
 import { Employee } from '../models/Employee';
 import { User } from '../models/User';
@@ -10,6 +12,7 @@ import { AuthenticatedRequest } from '../middleware/auth';
 import { N8nService } from '../services/n8nService';
 import { EmailService } from '../services/emailService';
 import { LeavePolicyService } from '../services/leavePolicyService';
+import { escapeRegex } from '../utils/escapeRegex';
 
 export class EmployeeController {
   private static passwordIsStrong(password: string) {
@@ -194,11 +197,15 @@ export class EmployeeController {
       }
 
       if (search) {
-        query.$or = [
-          { name: { $regex: search, $options: 'i' } },
-          { email: { $regex: search, $options: 'i' } },
-          { position: { $regex: search, $options: 'i' } }
-        ];
+        const trimmedSearch = String(search).trim().slice(0, 100);
+        if (trimmedSearch) {
+          const safeSearch = escapeRegex(trimmedSearch);
+          query.$or = [
+            { name: { $regex: safeSearch, $options: 'i' } },
+            { email: { $regex: safeSearch, $options: 'i' } },
+            { position: { $regex: safeSearch, $options: 'i' } }
+          ];
+        }
       }
 
       if (department) query.department = department;
@@ -305,7 +312,7 @@ export class EmployeeController {
       );
       if (!employee) return res.status(404).json({ message: 'Employee not found' });
 
-      if (employee.userId) await User.findOneAndUpdate({ _id: employee.userId, companyId: employee.companyId }, { isActive: false });
+      if (employee.userId) await User.findOneAndUpdate({ _id: employee.userId, companyId: employee.companyId }, { $set: { isActive: false }, $inc: { tokenVersion: 1 } });
       res.json({ message: 'Employee deactivated successfully', employee });
     } catch (error: any) {
       res.status(500).json({ message: 'Error deleting employee', error: error.message });
@@ -381,7 +388,7 @@ export class EmployeeController {
 
       const now = new Date();
       if (new Date(startDate) <= now && new Date(endDate) >= now && employee.userId) {
-        await User.findOneAndUpdate({ _id: employee.userId, companyId: employee.companyId }, { isActive: false });
+        await User.findOneAndUpdate({ _id: employee.userId, companyId: employee.companyId }, { $set: { isActive: false }, $inc: { tokenVersion: 1 } });
       }
 
       res.json({ message: 'Suspension recorded', employee });
@@ -403,7 +410,7 @@ export class EmployeeController {
         { new: true, runValidators: true }
       );
       if (!employee) return res.status(404).json({ message: 'Employee not found' });
-      if (employee.userId) await User.findOneAndUpdate({ _id: employee.userId, companyId: employee.companyId }, { isActive: false });
+      if (employee.userId) await User.findOneAndUpdate({ _id: employee.userId, companyId: employee.companyId }, { $set: { isActive: false }, $inc: { tokenVersion: 1 } });
 
       res.json({ message: 'Employee terminated', employee });
     } catch (error: any) {
@@ -463,7 +470,7 @@ export class EmployeeController {
           { status: 'terminated', termination: { date: request.lastWorkingDay, reason: request.reason, type: 'resignation' } },
           { new: true }
         );
-        if (employee?.userId) await User.findOneAndUpdate({ _id: employee.userId, companyId: request.companyId }, { isActive: false });
+        if (employee?.userId) await User.findOneAndUpdate({ _id: employee.userId, companyId: request.companyId }, { $set: { isActive: false }, $inc: { tokenVersion: 1 } });
       }
 
       res.json({ message: `Resignation ${status}`, request });
@@ -511,6 +518,51 @@ export class EmployeeController {
       doc.end();
     } catch (error: any) {
       res.status(500).json({ message: 'Error generating contract', error: error.message });
+    }
+  }
+
+  static async getEmployeePhoto(req: AuthenticatedRequest, res: Response) {
+    try {
+      const companyId = EmployeeController.tenant(req);
+      if (!companyId) return res.status(401).json({ message: 'Unauthorized tenant session' });
+
+      const { id } = req.params;
+      if (req.user?.role === 'employee' && String(req.user.employeeId) !== String(id)) {
+        return res.status(404).json({ message: 'Photo not found' });
+      }
+
+      const employee = await Employee.findOne({ _id: id, companyId }).select('photoUrl');
+      if (!employee || !employee.photoUrl) {
+        return res.status(404).json({ message: 'Photo not found' });
+      }
+
+      const filename = path.basename(employee.photoUrl);
+      const uploadsDir = path.join(__dirname, '..', '..', 'public', 'uploads');
+      const filePath = path.join(uploadsDir, filename);
+
+      if (!fs.existsSync(filePath)) {
+        return res.status(404).json({ message: 'Photo not found' });
+      }
+
+      const ext = path.extname(filename).toLowerCase();
+      const contentTypes: Record<string, string> = {
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.png': 'image/png',
+        '.webp': 'image/webp'
+      };
+
+      res.setHeader('Content-Type', contentTypes[ext] || 'application/octet-stream');
+      res.setHeader('Cache-Control', 'private, max-age=300');
+      const stream = fs.createReadStream(filePath);
+      stream.on('error', (err) => {
+        if (!res.headersSent) {
+          res.status(500).json({ message: 'Error reading employee photo', error: err.message });
+        }
+      });
+      stream.pipe(res);
+    } catch (error: any) {
+      res.status(500).json({ message: 'Error retrieving employee photo', error: error.message });
     }
   }
 }

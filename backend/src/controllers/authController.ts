@@ -42,7 +42,8 @@ export class AuthController {
         email: user.email,
         companyId: user.companyId,
         role: user.role,
-        employeeId: user.employeeId ? user.employeeId._id || user.employeeId : undefined
+        employeeId: user.employeeId ? user.employeeId._id || user.employeeId : undefined,
+        tokenVersion: user.tokenVersion ?? 0
       },
       secret,
       { expiresIn: '7d' }
@@ -133,8 +134,12 @@ export class AuthController {
       }
 
       const user = await User.findOne({ email }).populate('employeeId');
-      if (!user || !user.isActive) {
+      if (!user) {
         return res.status(400).json({ message: 'Invalid email or password' });
+      }
+
+      if (!user.isActive) {
+        return res.status(403).json({ message: 'Account is not active' });
       }
 
       const isMatch = await bcrypt.compare(password, user.passwordHash);
@@ -225,6 +230,7 @@ export class AuthController {
       user.passwordHash = await bcrypt.hash(password, 10);
       user.passwordResetTokenHash = '';
       user.passwordResetExpires = null;
+      user.tokenVersion = (user.tokenVersion ?? 0) + 1;
       await user.save();
 
       const company = await Company.findOne({ companyId: user.companyId });
@@ -268,6 +274,7 @@ export class AuthController {
       }
 
       user.passwordHash = await bcrypt.hash(newPassword, 10);
+      user.tokenVersion = (user.tokenVersion ?? 0) + 1;
       await user.save();
 
       return res.json({ success: true, message: 'Password changed successfully' });

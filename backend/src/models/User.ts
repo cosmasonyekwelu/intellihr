@@ -11,6 +11,7 @@ export interface IUser {
   role: 'hr' | 'employee';
   profileCompleted: boolean;
   isActive: boolean;
+  tokenVersion: number;
   employeeId: Types.ObjectId | null;
 }
 
@@ -30,6 +31,7 @@ const userSchema = new Schema(
     },
     profileCompleted: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true },
+    tokenVersion: { type: Number, default: 0 },
     employeeId: { type: Schema.Types.ObjectId, ref: 'Employee', default: null }
   },
   { timestamps: true }

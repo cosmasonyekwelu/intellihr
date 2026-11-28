@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import { User } from '../models/User';
 
 export interface AuthenticatedRequest extends Request {
   file?: any;
@@ -11,6 +12,7 @@ export interface AuthenticatedRequest extends Request {
     companyId: string;
     role: 'hr' | 'employee';
     employeeId?: string;
+    tokenVersion?: number;
   };
 }
 
@@ -27,7 +29,7 @@ export const authenticateJWT = (req: AuthenticatedRequest, res: Response, next: 
     return res.status(500).json({ message: 'Server authentication is not configured' });
   }
 
-  jwt.verify(token, secret, (err, decoded: any) => {
+  jwt.verify(token, secret, async (err, decoded: any) => {
     if (err) {
       return res.status(403).json({ message: 'Forbidden: Invalid or expired token' });
     }
@@ -36,16 +38,37 @@ export const authenticateJWT = (req: AuthenticatedRequest, res: Response, next: 
       return res.status(403).json({ message: 'Forbidden: Invalid tenant session' });
     }
 
-    req.user = {
-      id: decoded.userId || decoded.id,
-      userId: decoded.userId || decoded.id,
-      name: decoded.name,
-      email: decoded.email,
-      companyId: decoded.companyId,
-      role: decoded.role,
-      employeeId: decoded.employeeId
-    };
-    next();
+    const userId = decoded.userId || decoded.id;
+    if (!userId) {
+      return res.status(403).json({ message: 'Forbidden: Invalid tenant session' });
+    }
+
+    try {
+      const user = await User.findOne({ _id: userId, companyId: decoded.companyId }).select('isActive tokenVersion');
+      if (!user || !user.isActive) {
+        return res.status(401).json({ message: 'Account is not active' });
+      }
+
+      const currentVersion = user.tokenVersion ?? 0;
+      const tokenVersion = typeof decoded.tokenVersion === 'number' ? decoded.tokenVersion : 0;
+      if (tokenVersion !== currentVersion) {
+        return res.status(401).json({ message: 'Account is not active' });
+      }
+
+      req.user = {
+        id: userId,
+        userId,
+        name: decoded.name,
+        email: decoded.email,
+        companyId: decoded.companyId,
+        role: decoded.role,
+        employeeId: decoded.employeeId,
+        tokenVersion: currentVersion
+      };
+      next();
+    } catch (dbErr) {
+      next(dbErr);
+    }
   });
 };
 

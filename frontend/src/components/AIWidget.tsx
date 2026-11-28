@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Bot, MessageSquare, Send, Sparkles, X } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
+import rehypeSanitize from 'rehype-sanitize';
 import { Button } from './ui/Button';
 import { api } from '../services/api';
 
@@ -107,7 +109,14 @@ export const AIWidget: React.FC = () => {
                     ? 'bg-indigo-600 text-white'
                     : 'border border-slate-200 bg-white text-slate-700 shadow-sm'
                 }`}>
-                  <div dangerouslySetInnerHTML={{ __html: message.text }} />
+                  {/* Security (C1): Render user messages as plain text and assistant Markdown via react-markdown + rehype-sanitize (never raw HTML). */}
+                  {message.sender === 'user' ? (
+                    <div className="whitespace-pre-wrap break-words">{message.text}</div>
+                  ) : (
+                    <div className="prose prose-sm max-w-none break-words">
+                      <ReactMarkdown rehypePlugins={[rehypeSanitize]}>{message.text}</ReactMarkdown>
+                    </div>
+                  )}
                   <span className="mt-1 block text-right text-[10px] opacity-60">
                     {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>

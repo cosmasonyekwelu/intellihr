@@ -68,6 +68,22 @@ export const Payroll: React.FC = () => {
     return (deductions.tax || 0) + (deductions.pension || 0) + (deductions.loan || 0);
   };
 
+  const handleDownloadPayslip = async (record: any) => {
+    try {
+      const blob = await api.payroll.downloadPayslip(record._id);
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `payslip_${record.month}_${record.year}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      toast({ type: 'error', title: 'Payslip download failed', message: 'Could not download the payslip PDF.' });
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -158,10 +174,14 @@ export const Payroll: React.FC = () => {
                     <Td className="text-base font-bold text-slate-950">{formatNaira(record.netSalary)}</Td>
                     <Td className="text-right">
                       {record.payslipUrl ? (
-                        <a href={record.payslipUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadPayslip(record)}
+                          className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                        >
                           <Download className="h-4 w-4" />
                           PDF
-                        </a>
+                        </button>
                       ) : (
                         <span className="text-sm text-slate-400">Unavailable</span>
                       )}

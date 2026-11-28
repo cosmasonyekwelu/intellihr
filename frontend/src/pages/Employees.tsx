@@ -46,6 +46,43 @@ export const Employees: React.FC = () => {
   });
   const [selectedId, setSelectedId] = useState('');
   const [formData, setFormData] = useState(emptyForm);
+  const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let active = true;
+    const createdUrls: string[] = [];
+
+    const loadPhotos = async () => {
+      const nextMap: Record<string, string> = {};
+      await Promise.all(
+        employees
+          .filter((employee) => Boolean(employee.photoUrl))
+          .map(async (employee) => {
+            try {
+              const blob = await api.employees.getPhoto(employee._id);
+              const objectUrl = window.URL.createObjectURL(blob);
+              createdUrls.push(objectUrl);
+              nextMap[employee._id] = objectUrl;
+            } catch {
+              // Fallback to initials avatar if photo is unavailable
+            }
+          })
+      );
+
+      if (active) {
+        setPhotoUrls(nextMap);
+      } else {
+        createdUrls.forEach((url) => window.URL.revokeObjectURL(url));
+      }
+    };
+
+    loadPhotos();
+
+    return () => {
+      active = false;
+      createdUrls.forEach((url) => window.URL.revokeObjectURL(url));
+    };
+  }, [employees]);
 
   const fetchEmployees = async () => {
     try {
@@ -221,7 +258,7 @@ export const Employees: React.FC = () => {
                   <tr key={employee._id} className="transition hover:bg-slate-50">
                     <Td>
                       <div className="flex items-center gap-3">
-                        <Avatar name={employee.name} src={employee.photoUrl} />
+                        <Avatar name={employee.name} src={photoUrls[employee._id]} />
                         <div>
                           <p className="font-semibold text-slate-950">{employee.name}</p>
                           <p className="text-xs text-slate-500">{employee.position} • {employee.email}</p>

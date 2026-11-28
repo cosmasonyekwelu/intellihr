@@ -99,7 +99,8 @@ export const Dashboard: React.FC = () => {
 
   const handleApprove = async (id: string, action: 'approved' | 'rejected') => {
     try {
-      await api.leaves.approve(id, action);
+      if (action === 'approved') await api.leaves.approve(id);
+      else await api.leaves.reject(id);
       toast({ type: 'success', title: `Leave ${action}`, message: 'The request queue has been updated.' });
       fetchDashboardData();
     } catch {

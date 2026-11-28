@@ -109,6 +109,9 @@ export class LeaveController {
     try {
       const request = await LeaveRequest.findOne({ _id: req.params.id, companyId: req.user?.companyId });
       if (!request) return res.status(404).json({ message: 'Leave request not found.' });
+      if (request.status !== 'pending') {
+        return res.status(400).json({ message: `Leave request is already ${request.status}.` });
+      }
 
       request.status = status;
       request.approvedBy = req.user?.id as any;

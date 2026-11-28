@@ -24,5 +24,6 @@ router.post('/:id/terminate', authenticateJWT as any, requireRoles(['hr']) as an
 
 router.get('/:id/offer-letter', authenticateJWT as any, requireRoles(['hr']) as any, EmployeeController.generateOfferLetter as any);
 router.get('/:id/contract', authenticateJWT as any, requireRoles(['hr']) as any, EmployeeController.generateContract as any);
+router.get('/:id/photo', authenticateJWT as any, requireRoles(['hr', 'employee']) as any, EmployeeController.getEmployeePhoto as any);
 
 export default router;

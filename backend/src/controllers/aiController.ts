@@ -18,8 +18,13 @@ export class AiController {
       }
 
       console.log(`[AI Controller] Query received: "${question}"`);
-      const companyId = req.user?.companyId || '';
-      const recentHistory = await Conversation.find({ companyId })
+      const companyId = req.user?.companyId;
+      const userId = req.user?.id;
+      if (!companyId || !userId) {
+        return res.status(401).json({ message: 'Unauthorized tenant session' });
+      }
+
+      const recentHistory = await Conversation.find({ companyId, userId })
         .sort({ createdAt: -1 })
         .limit(5)
         .select('userQuestion aiAnswer timestamp')
@@ -29,7 +34,7 @@ export class AiController {
         companyId,
         question,
         user: {
-          id: req.user?.id,
+          id: userId,
           name: req.user?.name,
           email: req.user?.email,
           role: req.user?.role,
@@ -52,7 +57,7 @@ export class AiController {
         });
       }
 
-      await Conversation.create({ companyId, userQuestion: question, aiAnswer: answer });
+      await Conversation.create({ companyId, userId, userQuestion: question, aiAnswer: answer });
 
       res.json({ answer, source: 'n8n' });
     } catch (error: any) {

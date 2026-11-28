@@ -76,6 +76,7 @@ export class ProfileController {
       if (!isMatch) return res.status(400).json({ message: 'Current password is incorrect' });
 
       user.passwordHash = await bcrypt.hash(newPassword, 10);
+      user.tokenVersion = (user.tokenVersion ?? 0) + 1;
       await user.save();
 
       res.json({ message: 'Password changed successfully' });

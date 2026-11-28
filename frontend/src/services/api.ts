@@ -107,6 +107,10 @@ export const api = {
       const response = await apiClient.put(`/employees/resignations/${id}/review`, { status });
       return response.data;
     },
+    getPhoto: async (id: string): Promise<Blob> => {
+      const response = await apiClient.get(`/employees/${id}/photo`, { responseType: 'blob' });
+      return response.data;
+    },
   },
 
   leaveTypes: {
@@ -154,8 +158,8 @@ export const api = {
       const response = await apiClient.post('/leave/request', data);
       return response.data;
     },
-    approve: async (id: string, status: 'approved' | 'rejected') => {
-      const response = await apiClient.put(`/leave/${id}/approve`, { status });
+    approve: async (id: string) => {
+      const response = await apiClient.put(`/leave/${id}/approve`);
       return response.data;
     },
     reject: async (id: string) => {
@@ -172,6 +176,10 @@ export const api = {
     },
     run: async (data: { month: number; year: number }) => {
       const response = await apiClient.post('/payroll/run', data);
+      return response.data;
+    },
+    downloadPayslip: async (id: string): Promise<Blob> => {
+      const response = await apiClient.get(`/payroll/${id}/payslip`, { responseType: 'blob' });
       return response.data;
     },
   },

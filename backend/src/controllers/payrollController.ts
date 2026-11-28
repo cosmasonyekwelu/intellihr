@@ -172,4 +172,47 @@ export class PayrollController {
       res.status(500).json({ message: 'Error processing payroll cycle', error: error.message });
     }
   }
+
+  static async downloadPayslip(req: AuthenticatedRequest, res: Response) {
+    try {
+      const companyId = req.user?.companyId;
+      if (!companyId) {
+        return res.status(401).json({ message: 'Unauthorized tenant session' });
+      }
+
+      const payroll = await Payroll.findOne({ _id: req.params.id, companyId });
+      if (!payroll) {
+        return res.status(404).json({ message: 'Payslip not found' });
+      }
+
+      if (req.user?.role === 'employee' && String(payroll.employeeId) !== String(req.user.employeeId)) {
+        return res.status(404).json({ message: 'Payslip not found' });
+      }
+
+      const filename = path.basename(payroll.payslipUrl || '');
+      if (!filename) {
+        return res.status(404).json({ message: 'Payslip file not found' });
+      }
+
+      const payslipsDir = path.join(__dirname, '..', '..', 'public', 'payslips');
+      const filePath = path.join(payslipsDir, filename);
+
+      if (!fs.existsSync(filePath)) {
+        return res.status(404).json({ message: 'Payslip file not found' });
+      }
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Cache-Control', 'private, no-store');
+      const stream = fs.createReadStream(filePath);
+      stream.on('error', (err) => {
+        if (!res.headersSent) {
+          res.status(500).json({ message: 'Error reading payslip file', error: err.message });
+        }
+      });
+      stream.pipe(res);
+    } catch (error: any) {
+      res.status(500).json({ message: 'Error downloading payslip', error: error.message });
+    }
+  }
 }

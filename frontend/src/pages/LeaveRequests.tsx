@@ -74,7 +74,7 @@ export const LeaveRequests: React.FC = () => {
 
   const handleApprove = async (id: string, action: 'approved' | 'rejected') => {
     try {
-      if (action === 'approved') await api.leaves.approve(id, action);
+      if (action === 'approved') await api.leaves.approve(id);
       else await api.leaves.reject(id);
       toast({ type: 'success', title: `Request ${action}` });
       fetchRequests();

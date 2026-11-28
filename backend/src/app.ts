@@ -2,7 +2,9 @@ import express from 'express';
 import mongoose from 'mongoose';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import path from 'path';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
+import multer from 'multer';
 
 // Route Imports
 import authRoutes from './routes/authRoutes';
@@ -63,24 +65,57 @@ if (isProduction && !getMongoDatabaseName(process.env.MONGODB_URI as string)) {
   throw new Error('MONGODB_URI must include a database name, for example mongodb+srv://USER:PASSWORD@cluster.mongodb.net/intellihr?retryWrites=true&w=majority');
 }
 
-// Middleware
+// Security & Parsing Middleware
+app.use(helmet());
 app.use(cors({
   origin: (origin, callback) => {
     if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
 
-    return callback(new Error('Not allowed by CORS'));
+    const corsError: any = new Error('Not allowed by CORS');
+    corsError.status = 403;
+    return callback(corsError);
   },
   credentials: true
 }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Serve Generated Payslips Statically
-const publicDir = path.join(__dirname, '..', 'public');
-app.use('/payslips', express.static(path.join(publicDir, 'payslips')));
-app.use('/uploads', express.static(path.join(publicDir, 'uploads')));
+const isTest = process.env.NODE_ENV === 'test';
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Too many authentication attempts. Please try again later.' }
+});
+
+const inviteLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Too many invitation requests. Please try again later.' }
+});
+
+const globalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => isTest,
+  message: { message: 'Too many requests. Please try again later.' }
+});
+
+app.use(globalLimiter);
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/signup', authLimiter);
+app.use('/api/auth/forgot-password', authLimiter);
+app.use('/api/auth/reset-password', authLimiter);
+app.use('/api/employees/invite', inviteLimiter);
+app.use('/api/employees/invite/verify', inviteLimiter);
 
 // Register Routes
 app.use('/api/auth', authRoutes);
@@ -101,25 +136,53 @@ app.get('/', (req, res) => {
   });
 });
 
+// Global JSON Error Handler
+app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  let status = err.status || err.statusCode || 500;
+  let message = err.message || 'Internal server error';
+
+  if (err instanceof multer.MulterError) {
+    status = 400;
+  } else if (err.name === 'ZodError') {
+    status = 400;
+    message = 'Validation failed';
+  } else if (err.name === 'CastError') {
+    status = 400;
+    message = 'Invalid identifier format';
+  }
+
+  const body: Record<string, any> = {
+    message: status >= 500 ? 'Internal server error' : message
+  };
+  if (process.env.NODE_ENV !== 'production') {
+    body.stack = err.stack;
+  }
+  res.status(status).json(body);
+});
+
 // Database Connection & Server Startup
 const MONGODB_URI = process.env.MONGODB_URI;
 
-writeStartupLog('[Database] Attempting connection to MongoDB.');
-writeStartupLog(`[Database] Target: ${describeMongoUri(MONGODB_URI as string)}`);
-mongoose
-  .connect(MONGODB_URI as string, {
-    serverSelectionTimeoutMS: 15000,
-    connectTimeoutMS: 15000
-  })
-  .then(() => {
-    writeStartupLog('[Database] MongoDB Connected Successfully.');
-    app.listen(PORT, () => {
-      writeStartupLog(`[Server] IntelliHR backend running on port ${PORT}`);
+if (require.main === module) {
+  writeStartupLog('[Database] Attempting connection to MongoDB.');
+  writeStartupLog(`[Database] Target: ${describeMongoUri(MONGODB_URI as string)}`);
+  mongoose
+    .connect(MONGODB_URI as string, {
+      serverSelectionTimeoutMS: 15000,
+      connectTimeoutMS: 15000
+    })
+    .then(() => {
+      writeStartupLog('[Database] MongoDB Connected Successfully.');
+      app.listen(PORT, () => {
+        writeStartupLog(`[Server] IntelliHR backend running on port ${PORT}`);
+      });
+    })
+    .catch((err) => {
+      writeStartupLog(`[Database] Connection Error: ${err.name || 'MongoConnectionError'}`);
+      writeStartupLog(`[Database] Details: ${err.message}`);
+      writeStartupLog('[Database] Check MONGODB_URI, Atlas Network Access, database user credentials, and URL-encoded password characters.');
+      setTimeout(() => process.exit(1), 3000);
     });
-  })
-  .catch((err) => {
-    writeStartupLog(`[Database] Connection Error: ${err.name || 'MongoConnectionError'}`);
-    writeStartupLog(`[Database] Details: ${err.message}`);
-    writeStartupLog('[Database] Check MONGODB_URI, Atlas Network Access, database user credentials, and URL-encoded password characters.');
-    setTimeout(() => process.exit(1), 3000);
-  });
+}
+
+export default app;
