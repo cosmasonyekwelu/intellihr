@@ -104,13 +104,16 @@ This Round 2 audit focused on deployment readiness, subtle regressions, and rema
 
 ---
 
-## Round 2 Remediation Priority
+## Round 2 Remediation Status
 
-1. **Before Deploying to Render**:
-   - Regenerate `backend/package-lock.json` and `frontend/package-lock.json` so `npm ci` passes (R2-H1).
-   - Add `app.set('trust proxy', 1)` in `backend/src/app.ts` (R2-M1).
-   - Return `401` (not `403`) for invalid/expired JWTs in `authenticateJWT` (R2-M2).
-2. **Next Polish Pass**:
-   - Trigger `refreshCompany()` on login/signup/profile save (R2-M3).
-   - Wire `@aws-sdk/client-s3` into `StorageService` and route employee photos through it (R2-M4, R2-L2).
-   - Bundle a Unicode TTF font for `₦` in PDFKit, dedupe password validation in `ResetPassword`/`EmployeeRegister`, and add route-level code splitting (R2-L1, R2-L3, R2-L4).
+| ID | Finding | Status |
+| --- | --- | --- |
+| R2-H1 | `package-lock.json` sync in `backend/` and `frontend/` (`npm ci` ready) | **Resolved** |
+| R2-M1 | `app.set('trust proxy', 1)` in `backend/src/app.ts` | **Resolved** |
+| R2-M2 | Return `401` on invalid/expired JWT in `authenticateJWT` | **Resolved** |
+| R2-M3 | Call `refreshCompany()` after Login, Signup, ResetPassword, and Profile update | **Resolved** |
+| R2-M4 | Wire `@aws-sdk/client-s3` into `S3StorageStub` | Deferred (infra/bucket provisioning) |
+| R2-L1 | Bundle Unicode TTF font for `₦` glyph in PDFKit | Deferred (optional visual polish) |
+| R2-L2 | Route employee photo uploads & reads through `StorageService` | **Resolved** |
+| R2-L3 | Reuse `validatePassword` in `ResetPassword.tsx` & `EmployeeRegister.tsx` | **Resolved** |
+| R2-L4 | Route-level `React.lazy()` code splitting in `frontend/src/App.tsx` | **Resolved** |

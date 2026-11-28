@@ -20,6 +20,7 @@ import profileRoutes from './routes/profileRoutes';
 dotenv.config();
 
 const app = express();
+app.set('trust proxy', 1);
 const PORT = process.env.PORT || 5000;
 const isProduction = process.env.NODE_ENV === 'production';
 const allowedOrigins = (process.env.CORS_ORIGIN || process.env.FRONTEND_URL || '')

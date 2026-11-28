@@ -32,7 +32,7 @@ export const authenticateJWT = (req: AuthenticatedRequest, res: Response, next: 
 
   jwt.verify(token, secret, async (err, decoded: any) => {
     if (err) {
-      return res.status(403).json({ message: 'Forbidden: Invalid or expired token' });
+      return res.status(401).json({ message: 'Unauthorized: Invalid or expired token' });
     }
 
     if (!decoded.companyId || !decoded.role || !['hr', 'employee'].includes(decoded.role)) {

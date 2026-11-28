@@ -4,11 +4,13 @@ import { Button } from '../components/ui/Button';
 import { Card, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
 import { Input, Select, Textarea } from '../components/ui/Input';
 import { useToast } from '../components/ui/Toast';
+import { useCompany } from '../contexts/CompanyContext';
 import { api } from '../services/api';
 import { getCurrentUser } from '../services/auth';
 
 export const Profile: React.FC = () => {
   const { toast } = useToast();
+  const { refreshCompany } = useCompany();
   const currentUser = getCurrentUser();
   const isHR = currentUser?.role === 'hr';
   const [profile, setProfile] = useState<any>(null);
@@ -39,6 +41,7 @@ export const Profile: React.FC = () => {
     setLoading(true);
     try {
       await api.profile.update(form);
+      await refreshCompany();
       toast({ type: 'success', title: 'Profile updated' });
       loadProfile();
     } catch {

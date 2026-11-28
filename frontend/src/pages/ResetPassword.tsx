@@ -6,12 +6,15 @@ import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
 import { useToast } from '../components/ui/Toast';
+import { useCompany } from '../contexts/CompanyContext';
+import { validatePassword } from '../lib/password';
 import { authService, saveSession } from '../services/auth';
 
 export const ResetPassword: React.FC = () => {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { refreshCompany } = useCompany();
   const email = params.get('email') || '';
   const token = params.get('token') || '';
   const [password, setPassword] = useState('');
@@ -20,9 +23,8 @@ export const ResetPassword: React.FC = () => {
   const [loading, setLoading] = useState(false);
 
   const validationError = useMemo(() => {
-    if (password.length < 8 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password)) {
-      return 'Use 8+ characters with upper, lower, and a number';
-    }
+    const strengthErr = validatePassword(password);
+    if (strengthErr) return strengthErr;
 
     if (password !== confirmPassword) {
       return 'Passwords do not match';
@@ -49,6 +51,7 @@ export const ResetPassword: React.FC = () => {
     try {
       const response = await authService.resetPassword({ email, token, password });
       saveSession(response);
+      await refreshCompany();
       toast({ type: 'success', title: 'Password updated', message: 'You are signed in with your new password.' });
       navigate('/dashboard');
     } catch (err) {

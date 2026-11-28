@@ -1,7 +1,6 @@
 import { Response } from 'express';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
-import fs from 'fs';
 import path from 'path';
 import PDFDocument from 'pdfkit';
 import { Employee } from '../models/Employee';
@@ -9,9 +8,11 @@ import { User } from '../models/User';
 import { Company } from '../models/Company';
 import { ResignationRequest } from '../models/ResignationRequest';
 import { AuthenticatedRequest } from '../middleware/auth';
+import { getNormalizedImageExtension } from '../middleware/upload';
 import { N8nService } from '../services/n8nService';
 import { EmailService } from '../services/emailService';
 import { LeavePolicyService } from '../services/leavePolicyService';
+import { getStorageService } from '../services/storageService';
 import { escapeRegex } from '../utils/escapeRegex';
 
 export class EmployeeController {
@@ -272,6 +273,13 @@ export class EmployeeController {
       const existingEmployee = await Employee.findOne({ companyId, email: normalizedEmail });
       if (existingEmployee) return res.status(409).json({ message: 'Employee with this email already exists' });
 
+      let photoUrl = '';
+      if (req.file?.buffer) {
+        const ext = getNormalizedImageExtension(req.file.mimetype);
+        const filename = `photo-${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
+        photoUrl = await getStorageService().writeFile(`uploads/${filename}`, req.file.buffer);
+      }
+
       const newEmployee = await Employee.create({
         companyId,
         name,
@@ -283,7 +291,7 @@ export class EmployeeController {
         hireDate: hireDate || new Date(),
         status: status || 'active',
         performanceRating: performanceRating || 3,
-        photoUrl: req.file ? `/uploads/${req.file.filename}` : ''
+        photoUrl
       });
 
       const company = await Company.findOne({ companyId }).select('settings.slackChannel');
@@ -333,7 +341,11 @@ export class EmployeeController {
         updateData[key] = req.body[key];
       }
 
-      if (req.file) updateData.photoUrl = `/uploads/${req.file.filename}`;
+      if (req.file?.buffer) {
+        const ext = getNormalizedImageExtension(req.file.mimetype);
+        const filename = `photo-${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
+        updateData.photoUrl = await getStorageService().writeFile(`uploads/${filename}`, req.file.buffer);
+      }
 
       const employee = await Employee.findOneAndUpdate(
         { _id: id, companyId },
@@ -626,10 +638,10 @@ export class EmployeeController {
       }
 
       const filename = path.basename(employee.photoUrl);
-      const uploadsDir = path.join(__dirname, '..', '..', 'public', 'uploads');
-      const filePath = path.join(uploadsDir, filename);
+      const storage = getStorageService();
+      const storageKey = `uploads/${filename}`;
 
-      if (!fs.existsSync(filePath)) {
+      if (!storage.exists(storageKey)) {
         return res.status(404).json({ message: 'Photo not found' });
       }
 
@@ -643,7 +655,7 @@ export class EmployeeController {
 
       res.setHeader('Content-Type', contentTypes[ext] || 'application/octet-stream');
       res.setHeader('Cache-Control', 'private, max-age=300');
-      const stream = fs.createReadStream(filePath);
+      const stream = storage.readStream(storageKey);
       stream.on('error', (err) => {
         if (!res.headersSent) {
           res.status(500).json({ message: 'Error reading employee photo', error: err.message });

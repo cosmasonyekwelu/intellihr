@@ -6,6 +6,7 @@ import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
 import { useToast } from '../components/ui/Toast';
+import { useCompany } from '../contexts/CompanyContext';
 import { authService, saveSession } from '../services/auth';
 import { validatePassword } from '../lib/password';
 
@@ -24,6 +25,7 @@ const getPasswordStrength = (password: string) => {
 export const Signup: React.FC = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { refreshCompany } = useCompany();
   const [form, setForm] = useState({
     name: '',
     email: '',
@@ -71,6 +73,7 @@ export const Signup: React.FC = () => {
         password: form.password
       });
       saveSession(response);
+      await refreshCompany();
       toast({ type: 'success', title: 'Account created', message: 'You are signed in and ready to work.' });
       navigate('/dashboard');
     } catch (err) {

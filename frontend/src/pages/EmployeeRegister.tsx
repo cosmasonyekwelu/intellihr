@@ -8,6 +8,7 @@ import { Input } from '../components/ui/Input';
 import { useToast } from '../components/ui/Toast';
 import { api } from '../services/api';
 import { authService } from '../services/auth';
+import { validatePassword } from '../lib/password';
 
 export const EmployeeRegister: React.FC = () => {
   const [params] = useSearchParams();
@@ -23,9 +24,8 @@ export const EmployeeRegister: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
 
   const passwordError = useMemo(() => {
-    if (password.length < 8 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password)) {
-      return 'Use 8+ characters with upper, lower, and a number';
-    }
+    const strengthErr = validatePassword(password);
+    if (strengthErr) return strengthErr;
 
     if (password !== confirmPassword) return 'Passwords do not match';
     return '';

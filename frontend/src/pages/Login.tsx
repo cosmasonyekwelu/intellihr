@@ -6,11 +6,13 @@ import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
 import { useToast } from '../components/ui/Toast';
+import { useCompany } from '../contexts/CompanyContext';
 import { authService, saveSession } from '../services/auth';
 
 export const Login: React.FC = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { refreshCompany } = useCompany();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [touched, setTouched] = useState({ email: false, password: false });
@@ -34,6 +36,7 @@ export const Login: React.FC = () => {
     try {
       const data = await authService.login({ email, password });
       saveSession(data);
+      await refreshCompany();
       toast({ type: 'success', title: 'Welcome back', message: 'Your workspace is ready.' });
       navigate('/dashboard');
     } catch (err) {
