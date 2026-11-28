@@ -8,7 +8,7 @@ Each company is created by an HR Manager during signup. All business data is sco
 
 - Only two roles exist: `hr` and `employee`.
 - There is no admin role.
-- There is no seed data and no default user.
+- No seed data or default users are created automatically at startup (an optional idempotent demo seed is available via `npm run seed:nigeria`).
 - Employees cannot sign up directly.
 - HR Managers create companies through `/signup`.
 - Employees join only from HR-generated invitation links.
@@ -29,7 +29,15 @@ Each company is created by an HR Manager during signup. All business data is sco
 backend/   Express API, models, controllers, routes, services
 frontend/  React app, pages, layout, reusable UI components
 n8n/       Importable workflow JSON templates
+docs/      Architecture, API reference, n8n guide, and codebase review
 ```
+
+## Documentation
+
+- [Architecture Guide](docs/ARCHITECTURE.md) — system topology, multi-tenancy, RBAC matrix, data models, and frontend/backend structure
+- [API Reference](docs/API_REFERENCE.md) — complete REST API endpoints, auth requirements, payloads, and responses
+- [n8n Workflows Guide](docs/N8N_WORKFLOWS.md) — webhook contracts, environment variables, and template caveats
+- [Codebase Review](docs/CODEBASE_REVIEW.md) — full-stack security, bug, and maintainability audit with prioritized remediation roadmap
 
 ## Environment
 
