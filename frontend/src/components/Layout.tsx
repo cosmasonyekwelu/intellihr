@@ -10,6 +10,7 @@ const pageTitles: Record<string, string> = {
   '/attendance': 'Attendance',
   '/leaves': 'Leave Requests',
   '/leave-types': 'Leave Types',
+  '/resignations': 'Resignations',
   '/payroll': 'Payroll',
   '/profile': 'Profile'
 };

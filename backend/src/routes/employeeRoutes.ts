@@ -11,6 +11,7 @@ router.post('/register', EmployeeController.registerInvitedEmployee as any);
 router.post('/resign', authenticateJWT as any, requireRoles(['employee']) as any, EmployeeController.resign as any);
 router.get('/resignations', authenticateJWT as any, requireRoles(['hr']) as any, EmployeeController.listResignations as any);
 router.put('/resignations/:id/review', authenticateJWT as any, requireRoles(['hr']) as any, EmployeeController.reviewResignation as any);
+router.get('/departments', authenticateJWT as any, requireRoles(['hr', 'employee']) as any, EmployeeController.getDepartments as any);
 router.get('/', authenticateJWT as any, EmployeeController.getEmployees as any);
 router.get('/:id', authenticateJWT as any, EmployeeController.getEmployeeById as any);
 router.post('/', authenticateJWT as any, requireRoles(['hr']) as any, upload.single('photo'), EmployeeController.createEmployee as any);

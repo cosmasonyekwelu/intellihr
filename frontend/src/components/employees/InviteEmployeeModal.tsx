@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Button } from '../ui/Button';
 import { Input, Select } from '../ui/Input';
 import { Modal } from '../ui/Modal';
 import { useToast } from '../ui/Toast';
 import { api } from '../../services/api';
 
-const departments = ['Engineering', 'Sales', 'Marketing', 'Human Resources', 'Operations', 'Finance'];
+const fallbackDepartments = ['Engineering', 'People Operations', 'Finance', 'Sales', 'Operations', 'Product', 'Legal', 'Design', 'Analytics', 'Customer Success'];
 
 interface InviteEmployeeModalProps {
   open: boolean;
@@ -16,6 +16,20 @@ interface InviteEmployeeModalProps {
 export const InviteEmployeeModal: React.FC<InviteEmployeeModalProps> = ({ open, onClose, onInvited }) => {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  const [departments, setDepartments] = useState<string[]>(fallbackDepartments);
+
+  useEffect(() => {
+    if (!open) return;
+    api.employees.departments()
+      .then((res) => {
+        if (Array.isArray(res.departments) && res.departments.length > 0) {
+          setDepartments(res.departments);
+        }
+      })
+      .catch(() => {
+        // Keep fallback list
+      });
+  }, [open]);
   const [form, setForm] = useState({
     name: '',
     email: '',

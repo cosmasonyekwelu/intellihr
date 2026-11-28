@@ -9,7 +9,8 @@ import {
   LogOut,
   X,
   SlidersHorizontal,
-  UserRound
+  UserRound,
+  FileX2
 } from 'lucide-react';
 import { clearSession, getCurrentUser } from '../services/auth';
 import { Avatar } from './ui/Avatar';
@@ -35,6 +36,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ open = false, onClose }) => {
     { name: 'Attendance', to: '/attendance', icon: Clock, show: true },
     { name: 'Leave Requests', to: '/leaves', icon: CalendarDays, show: true },
     { name: 'Leave Types', to: '/leave-types', icon: SlidersHorizontal, show: isHR },
+    { name: 'Resignations', to: '/resignations', icon: FileX2, show: isHR },
     { name: 'Payroll', to: '/payroll', icon: CircleDollarSign, show: true },
     { name: 'Profile', to: '/profile', icon: UserRound, show: true },
   ];

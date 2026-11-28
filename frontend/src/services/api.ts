@@ -150,6 +150,18 @@ export const api = {
       const response = await apiClient.get(`/employees/${id}/photo`, { responseType: 'blob' });
       return response.data;
     },
+    departments: async (): Promise<{ departments: string[] }> => {
+      const response = await apiClient.get('/employees/departments');
+      return response.data;
+    },
+    downloadOfferLetter: async (id: string): Promise<Blob> => {
+      const response = await apiClient.get(`/employees/${id}/offer-letter`, { responseType: 'blob' });
+      return response.data;
+    },
+    downloadContract: async (id: string): Promise<Blob> => {
+      const response = await apiClient.get(`/employees/${id}/contract`, { responseType: 'blob' });
+      return response.data;
+    },
   },
 
   leaveTypes: {

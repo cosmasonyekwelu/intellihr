@@ -48,6 +48,10 @@ Thumbs.db
 *.seed
 *.sqlite
 *.sqlite3
+backend/public/payslips/
+backend/public/uploads/
+!backend/public/payslips/.gitkeep
+!backend/public/uploads/.gitkeep
 
 # n8n local data exports or generated files
 # n8n/.n8n/

@@ -5,11 +5,13 @@ import { Card, CardDescription, CardHeader, CardTitle } from '../components/ui/C
 import { Select } from '../components/ui/Input';
 import { Table, TableShell, Td, Th } from '../components/ui/Table';
 import { useToast } from '../components/ui/Toast';
+import { useCompany } from '../contexts/CompanyContext';
 import { api } from '../services/api';
 import { getCurrentUser } from '../services/auth';
-import { formatNaira } from '../utils/currency';
+import { formatCurrency } from '../utils/currency';
 
 export const Payroll: React.FC = () => {
+  const { currency, locale } = useCompany();
   const { toast } = useToast();
   const [month, setMonth] = useState(new Date().getMonth() + 1);
   const [year, setYear] = useState(new Date().getFullYear());
@@ -104,9 +106,9 @@ export const Payroll: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <Card><p className="text-sm text-slate-500">Gross salary</p><p className="mt-2 text-3xl font-bold text-slate-950">{formatNaira(totals.gross)}</p></Card>
-        <Card><p className="text-sm text-slate-500">Bonuses</p><p className="mt-2 text-3xl font-bold text-emerald-700">{formatNaira(totals.bonuses)}</p></Card>
-        <Card><p className="text-sm text-slate-500">Net payroll</p><p className="mt-2 text-3xl font-bold text-indigo-700">{formatNaira(totals.net)}</p></Card>
+        <Card><p className="text-sm text-slate-500">Gross salary</p><p className="mt-2 text-3xl font-bold text-slate-950">{formatCurrency(totals.gross, { currency, locale })}</p></Card>
+        <Card><p className="text-sm text-slate-500">Bonuses</p><p className="mt-2 text-3xl font-bold text-emerald-700">{formatCurrency(totals.bonuses, { currency, locale })}</p></Card>
+        <Card><p className="text-sm text-slate-500">Net payroll</p><p className="mt-2 text-3xl font-bold text-indigo-700">{formatCurrency(totals.net, { currency, locale })}</p></Card>
       </div>
 
       {isHR && (
@@ -168,10 +170,10 @@ export const Payroll: React.FC = () => {
                       <p className="font-semibold text-slate-950">{record.employeeId?.name || 'Unknown'}</p>
                       <p className="text-xs text-slate-500">{record.employeeId?.position || 'Employee'}</p>
                     </Td>
-                    <Td className="font-semibold text-slate-950">{formatNaira(record.grossSalary)}</Td>
-                    <Td className="font-semibold text-emerald-700">+{formatNaira(record.bonuses)}</Td>
-                    <Td className="font-semibold text-rose-700">-{formatNaira(deductionsTotal(record.deductions))}</Td>
-                    <Td className="text-base font-bold text-slate-950">{formatNaira(record.netSalary)}</Td>
+                    <Td className="font-semibold text-slate-950">{formatCurrency(record.grossSalary, { currency, locale })}</Td>
+                    <Td className="font-semibold text-emerald-700">+{formatCurrency(record.bonuses, { currency, locale })}</Td>
+                    <Td className="font-semibold text-rose-700">-{formatCurrency(deductionsTotal(record.deductions), { currency, locale })}</Td>
+                    <Td className="text-base font-bold text-slate-950">{formatCurrency(record.netSalary, { currency, locale })}</Td>
                     <Td className="text-right">
                       {record.payslipUrl ? (
                         <button

@@ -24,7 +24,7 @@ export const Landing: React.FC = () => {
 
           <div className="flex items-center gap-6">
             <Link to="/login" className="text-sm font-bold text-slate-400 hover:text-white transition-colors">Sign In</Link>
-            <Link to="/login" className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-bold text-white shadow-lg shadow-indigo-600/20 transition-all active:scale-95">
+            <Link to="/signup" className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-bold text-white shadow-lg shadow-indigo-600/20 transition-all active:scale-95">
               Get Started
             </Link>
           </div>
@@ -52,11 +52,15 @@ export const Landing: React.FC = () => {
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Link to="/login" className="w-full sm:w-auto px-8 py-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold transition-all shadow-xl shadow-indigo-600/20 flex items-center justify-center gap-2 group">
+            <Link to="/signup" className="w-full sm:w-auto px-8 py-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold transition-all shadow-xl shadow-indigo-600/20 flex items-center justify-center gap-2 group">
               Start Free Trial
               <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
             </Link>
-            <button className="w-full sm:w-auto px-8 py-4 rounded-2xl bg-slate-900 border border-slate-800 hover:bg-slate-800 text-white font-bold transition-all flex items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => document.getElementById('workflows')?.scrollIntoView({ behavior: 'smooth' })}
+              className="w-full sm:w-auto px-8 py-4 rounded-2xl bg-slate-900 border border-slate-800 hover:bg-slate-800 text-white font-bold transition-all flex items-center justify-center gap-2"
+            >
               View Workflow
             </button>
           </div>
@@ -64,7 +68,7 @@ export const Landing: React.FC = () => {
       </section>
 
       {/* Feature Grid */}
-      <section className="py-20 bg-slate-900/50">
+      <section id="workflows" className="py-20 bg-slate-900/50">
         <div className="max-w-7xl mx-auto px-6">
           <div className="text-center mb-16">
             <h2 className="text-3xl font-bold text-white mb-4">Powerful Automation Engine</h2>
@@ -115,7 +119,7 @@ export const Landing: React.FC = () => {
             <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 blur-[80px] rounded-full" />
             <h2 className="text-4xl font-black text-white mb-6 tracking-tight">Ready to modernize your company?</h2>
             <p className="text-indigo-100 mb-10 text-lg opacity-90">Join 500+ teams using IntelliHR to save 20+ hours on people-operations tasks every week.</p>
-            <Link to="/login" className="inline-flex items-center gap-2 px-10 py-4 rounded-2xl bg-white text-indigo-600 font-bold hover:bg-slate-100 transition-all shadow-xl">
+            <Link to="/signup" className="inline-flex items-center gap-2 px-10 py-4 rounded-2xl bg-white text-indigo-600 font-bold hover:bg-slate-100 transition-all shadow-xl">
               Get Access Now
               <ArrowRight className="w-5 h-5" />
             </Link>

@@ -23,11 +23,13 @@ import { Button } from '../components/ui/Button';
 import { Card, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
 import { Table, TableShell, Td, Th } from '../components/ui/Table';
 import { useToast } from '../components/ui/Toast';
+import { useCompany } from '../contexts/CompanyContext';
 import { api } from '../services/api';
 import { getCurrentUser } from '../services/auth';
-import { formatCompactNaira, formatNaira } from '../utils/currency';
+import { formatCompactNaira, formatCurrency } from '../utils/currency';
 
 export const Dashboard: React.FC = () => {
+  const { currency, locale } = useCompany();
   const user = getCurrentUser();
   const isHR = user?.role === 'hr';
   const { toast } = useToast();
@@ -123,7 +125,7 @@ export const Dashboard: React.FC = () => {
         <StatCard title={isHR ? 'Total employees' : 'Your profile'} value={loading ? '-' : stats.totalEmployees} icon={Users} description={isHR ? 'Registered workforce' : 'Linked employee record'} color="indigo" />
         <StatCard title="Active status" value={loading ? '-' : stats.activeEmployees} icon={UserCheck} description="Currently active" color="emerald" />
         <StatCard title="Pending leaves" value={loading ? '-' : stats.pendingLeaves} icon={CalendarClock} description="Awaiting action" color="amber" />
-        <StatCard title={isHR ? 'Payroll this month' : 'Monthly pay'} value={loading ? '-' : formatNaira(stats.payrollSpending)} icon={Wallet} description="Net forecast" color="rose" />
+        <StatCard title={isHR ? 'Payroll this month' : 'Monthly pay'} value={loading ? '-' : formatCurrency(stats.payrollSpending, { currency, locale })} icon={Wallet} description="Net forecast" color="rose" />
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
@@ -140,8 +142,8 @@ export const Dashboard: React.FC = () => {
                 <AreaChart data={payrollTrend}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                   <XAxis dataKey="month" stroke="#64748b" fontSize={12} />
-                  <YAxis stroke="#64748b" fontSize={12} tickFormatter={(value) => formatCompactNaira(Number(value))} />
-                  <Tooltip formatter={(value) => [formatNaira(Number(value)), 'Net Payroll']} />
+                  <YAxis stroke="#64748b" fontSize={12} tickFormatter={(value) => formatCompactNaira(Number(value), { currency, locale })} />
+                  <Tooltip formatter={(value) => [formatCurrency(Number(value), { currency, locale }), 'Net Payroll']} />
                   <Area type="monotone" dataKey="net" stroke="#4f46e5" fill="#c7d2fe" strokeWidth={2} />
                 </AreaChart>
               </ResponsiveContainer>

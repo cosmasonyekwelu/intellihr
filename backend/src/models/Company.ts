@@ -7,6 +7,7 @@ const companySchema = new Schema(
     settings: {
       timezone: { type: String, default: 'Africa/Lagos' },
       currency: { type: String, default: 'NGN' },
+      locale: { type: String, default: 'en-NG' },
       highPerformerBonus: { type: Number, default: 50000 },
       slackChannel: { type: String, default: '#hr-alerts' }
     }

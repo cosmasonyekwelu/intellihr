@@ -7,6 +7,7 @@ import { Card } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
 import { useToast } from '../components/ui/Toast';
 import { authService, saveSession } from '../services/auth';
+import { validatePassword } from '../lib/password';
 
 const strengthLabels = ['Too weak', 'Weak', 'Fair', 'Good', 'Strong'];
 
@@ -40,7 +41,7 @@ export const Signup: React.FC = () => {
     name: !form.name.trim() ? 'Full name is required' : '',
     email: !form.email ? 'Email is required' : !/^\S+@\S+\.\S+$/.test(form.email) ? 'Enter a valid email address' : '',
     company: !form.company.trim() ? 'Company name is required' : '',
-    password: strength < 4 ? 'Use 8+ characters with upper, lower, and a number' : '',
+    password: validatePassword(form.password),
     confirmPassword: form.confirmPassword !== form.password ? 'Passwords do not match' : ''
   }), [form, strength]);
 

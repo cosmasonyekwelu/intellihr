@@ -134,22 +134,19 @@ export class PayrollController {
       const companyName = company?.name || 'IntelliHR';
       const storage = getStorageService();
 
+      const existingCycle = await Payroll.exists({
+        companyId,
+        month: Number(month),
+        year: Number(year)
+      });
+      if (existingCycle) {
+        return res.status(409).json({ message: 'Payroll has already been run for this period.' });
+      }
+
       const employees = await Employee.find({ companyId, status: 'active' });
       const createdRecords: any[] = [];
 
       for (const employee of employees) {
-        // Double-check if payroll already exists for this employee for this period
-        const existing = await Payroll.findOne({
-          employeeId: employee._id,
-          companyId,
-          month,
-          year
-        });
-
-        if (existing) {
-          createdRecords.push(existing);
-          continue;
-        }
 
         const grossSalary = employee.salary;
         const tax = Math.round(grossSalary * 0.12); // 12% tax

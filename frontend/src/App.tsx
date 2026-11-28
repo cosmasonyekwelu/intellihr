@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { PrivateRoute } from './components/PrivateRoute';
 import { DashboardLayout } from './layouts/DashboardLayout';
 import { ToastProvider } from './components/ui/Toast';
+import { CompanyProvider } from './contexts/CompanyContext';
 
 // Page Imports
 import { Landing } from './pages/Landing';
@@ -18,10 +19,12 @@ import { LeaveRequests } from './pages/LeaveRequests';
 import { Payroll } from './pages/Payroll';
 import { LeaveTypes } from './pages/LeaveTypes';
 import { Profile } from './pages/Profile';
+import { Resignations } from './pages/Resignations';
 
 export const App: React.FC = () => {
   return (
     <ToastProvider>
+      <CompanyProvider>
       <Router>
         <Routes>
           <Route path="/" element={<Landing />} />
@@ -92,6 +95,16 @@ export const App: React.FC = () => {
             }
           />
           <Route
+            path="/resignations"
+            element={
+              <PrivateRoute allowedRoles={['hr']}>
+                <DashboardLayout>
+                  <Resignations />
+                </DashboardLayout>
+              </PrivateRoute>
+            }
+          />
+          <Route
             path="/profile"
             element={
               <PrivateRoute>
@@ -105,6 +118,7 @@ export const App: React.FC = () => {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Router>
+      </CompanyProvider>
     </ToastProvider>
   );
 };

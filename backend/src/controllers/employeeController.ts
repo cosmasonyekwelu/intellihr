@@ -211,16 +211,31 @@ export class EmployeeController {
       if (department) query.department = department;
       if (status) query.status = status;
 
-      const pageNum = parseInt(page as string, 10);
-      const limitNum = parseInt(limit as string, 10);
+      const pageNum = Math.max(1, parseInt(String(page || '1'), 10) || 1);
+      const limitNum = Math.min(100, Math.max(1, parseInt(String(limit || '20'), 10) || 20));
       const skip = (pageNum - 1) * limitNum;
 
       const employees = await Employee.find(query).sort({ createdAt: -1 }).skip(skip).limit(limitNum);
       const total = await Employee.countDocuments(query);
 
-      res.json({ employees, total, page: pageNum, pages: Math.ceil(total / limitNum) });
+      res.json({ employees, total, page: pageNum, limit: limitNum, pages: Math.ceil(total / limitNum) });
     } catch (error: any) {
       res.status(500).json({ message: 'Error retrieving employees', error: error.message });
+    }
+  }
+
+  static async getDepartments(req: AuthenticatedRequest, res: Response) {
+    try {
+      const companyId = EmployeeController.tenant(req);
+      if (!companyId) return res.status(401).json({ message: 'Unauthorized tenant session' });
+
+      const departments = (await Employee.distinct('department', { companyId }))
+        .filter((d): d is string => Boolean(d && String(d).trim()))
+        .sort((a, b) => a.localeCompare(b));
+
+      res.json({ departments });
+    } catch (error: any) {
+      res.status(500).json({ message: 'Error retrieving departments', error: error.message });
     }
   }
 
@@ -552,9 +567,10 @@ export class EmployeeController {
       const employee = await Employee.findOne({ _id: req.params.id, companyId: req.user?.companyId });
       if (!employee) return res.status(404).json({ message: 'Employee not found' });
 
+      const safeName = employee.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       const doc = new PDFDocument({ margin: 50 });
       res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', `attachment; filename=offer_letter_${employee.name.replace(/\s+/g, '_')}.pdf`);
+      res.setHeader('Content-Disposition', `attachment; filename="offer_letter_${safeName}.pdf"`);
       doc.pipe(res);
       doc.fillColor('#1e293b').fontSize(24).text('OFFER OF EMPLOYMENT', { align: 'center' });
       doc.moveDown();
@@ -571,16 +587,21 @@ export class EmployeeController {
 
   static async generateContract(req: AuthenticatedRequest, res: Response) {
     try {
-      const employee = await Employee.findOne({ _id: req.params.id, companyId: req.user?.companyId });
+      const companyId = req.user?.companyId;
+      const employee = await Employee.findOne({ _id: req.params.id, companyId });
       if (!employee) return res.status(404).json({ message: 'Employee not found' });
+
+      const company = await Company.findOne({ companyId }).select('name');
+      const companyName = company?.name || 'the Company';
+      const safeName = employee.name.replace(/[^a-zA-Z0-9._-]/g, '_');
 
       const doc = new PDFDocument({ margin: 50 });
       res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', `attachment; filename=contract_${employee.name.replace(/\s+/g, '_')}.pdf`);
+      res.setHeader('Content-Disposition', `attachment; filename="contract_${safeName}.pdf"`);
       doc.pipe(res);
       doc.fillColor('#1e293b').fontSize(24).text('EMPLOYMENT CONTRACT', { align: 'center' });
       doc.moveDown();
-      doc.fontSize(10).fillColor('#334155').text(`This agreement is between IntelliHR and ${employee.name}.`);
+      doc.fontSize(10).fillColor('#334155').text(`This agreement is between ${companyName} and ${employee.name}.`);
       doc.text(`Position: ${employee.position}`);
       doc.text(`Department: ${employee.department}`);
       doc.end();

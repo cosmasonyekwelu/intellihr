@@ -27,13 +27,12 @@ const getZonedParts = (date: Date, timeZone: string) => {
   };
 };
 
-const getCompanyDayRange = async (companyId: string, now: Date) => {
+const getCompanyDateInfo = async (companyId: string, now: Date) => {
   const company = await Company.findOne({ companyId }).select('settings.timezone');
   const timeZone = company?.settings?.timezone || 'Africa/Lagos';
   const parts = getZonedParts(now, timeZone);
-  const startOfDay = new Date(Date.UTC(parts.year, parts.month - 1, parts.day, 0, 0, 0, 0));
-  const endOfDay = new Date(Date.UTC(parts.year, parts.month - 1, parts.day, 23, 59, 59, 999));
-  return { timeZone, parts, startOfDay, endOfDay };
+  const dateStr = `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
+  return { timeZone, parts, dateStr };
 };
 
 export class AttendanceController {
@@ -46,15 +45,15 @@ export class AttendanceController {
       }
 
       const checkInTime = new Date();
-      const { parts, startOfDay, endOfDay } = await getCompanyDayRange(companyId, checkInTime);
+      const { parts, dateStr } = await getCompanyDateInfo(companyId, checkInTime);
 
       const existingRecord = await Attendance.findOne({
         companyId,
         employeeId,
-        date: { $gte: startOfDay, $lte: endOfDay }
+        date: dateStr
       });
 
-      if (existingRecord) return res.status(400).json({ message: 'You have already checked in today.' });
+      if (existingRecord) return res.status(409).json({ message: 'You have already checked in today.' });
 
       // Late if strictly after 09:00:00 in the company's configured timezone
       const isLate = parts.hour > 9 || (parts.hour === 9 && (parts.minute > 0 || parts.second > 0));
@@ -63,13 +62,16 @@ export class AttendanceController {
       const record = await Attendance.create({
         companyId,
         employeeId,
-        date: startOfDay,
+        date: dateStr,
         checkIn: checkInTime,
         status
       });
 
       res.status(201).json({ message: 'Checked in successfully', attendance: record });
     } catch (error: any) {
+      if (error.code === 11000) {
+        return res.status(409).json({ message: 'You have already checked in today.' });
+      }
       res.status(500).json({ message: 'Error checking in', error: error.message });
     }
   }
@@ -83,9 +85,9 @@ export class AttendanceController {
       }
 
       const now = new Date();
-      const { startOfDay, endOfDay } = await getCompanyDayRange(companyId, now);
+      const { dateStr } = await getCompanyDateInfo(companyId, now);
 
-      const record = await Attendance.findOne({ companyId, employeeId, date: { $gte: startOfDay, $lte: endOfDay } });
+      const record = await Attendance.findOne({ companyId, employeeId, date: dateStr });
       if (!record) return res.status(404).json({ message: 'No check-in record found for today.' });
       if (record.checkOut) return res.status(400).json({ message: 'You have already checked out today.' });
 
@@ -105,9 +107,11 @@ export class AttendanceController {
 
       const targetMonth = parseInt(month as string, 10);
       const targetYear = parseInt(year as string, 10);
-      const startDate = new Date(Date.UTC(targetYear, targetMonth - 1, 1, 0, 0, 0, 0));
-      const endDate = new Date(Date.UTC(targetYear, targetMonth, 0, 23, 59, 59, 999));
-      const query: any = { companyId: req.user?.companyId, date: { $gte: startDate, $lte: endDate } };
+      const mm = String(targetMonth).padStart(2, '0');
+      const lastDay = String(new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate()).padStart(2, '0');
+      const startStr = `${targetYear}-${mm}-01`;
+      const endStr = `${targetYear}-${mm}-${lastDay}`;
+      const query: any = { companyId: req.user?.companyId, date: { $gte: startStr, $lte: endStr } };
 
       if (req.user?.role === 'employee') query.employeeId = req.user.employeeId;
       else if (employeeId) query.employeeId = employeeId;

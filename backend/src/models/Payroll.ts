@@ -20,4 +20,6 @@ const payrollSchema = new Schema(
   { timestamps: true }
 );
 
+payrollSchema.index({ companyId: 1, employeeId: 1, month: 1, year: 1 }, { unique: true });
+
 export const Payroll = model('Payroll', payrollSchema);

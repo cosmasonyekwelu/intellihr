@@ -216,7 +216,6 @@ const seed = async () => {
     { upsert: true, new: true, setDefaultsOnInsert: true }
   );
 
-  await LeavePolicyService.ensureAnnualLeave(companyId);
   const annualLeave = await LeavePolicyService.ensureAnnualLeave(companyId);
 
   const hrUser = await upsertUser({
@@ -267,10 +266,11 @@ const seed = async () => {
       const status = (index + dayIndex) % 11 === 0 ? 'absent' : (index + dayIndex) % 7 === 0 ? 'late' : 'present';
       const checkIn = status === 'absent' ? null : new Date(date.getFullYear(), date.getMonth(), date.getDate(), status === 'late' ? 9 : 8, status === 'late' ? 45 : 15);
       const checkOut = status === 'absent' ? null : new Date(date.getFullYear(), date.getMonth(), date.getDate(), 17, 30);
+      const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
       await Attendance.findOneAndUpdate(
-        { companyId, employeeId: employeeDoc._id, date },
-        { companyId, employeeId: employeeDoc._id, date, status, checkIn, checkOut },
+        { companyId, employeeId: employeeDoc._id, date: dateStr },
+        { companyId, employeeId: employeeDoc._id, date: dateStr, status, checkIn, checkOut },
         { upsert: true, new: true }
       );
     }

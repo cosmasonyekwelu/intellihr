@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Edit3, Search, Trash2, UserPlus, Users, X } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { Edit3, FileText, Search, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { Avatar } from '../components/ui/Avatar';
 import { Button } from '../components/ui/Button';
 import { Card, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
@@ -9,10 +10,11 @@ import { SkeletonLoader } from '../components/ui/SkeletonLoader';
 import { Table, TableShell, Td, Th } from '../components/ui/Table';
 import { useToast } from '../components/ui/Toast';
 import { InviteEmployeeModal } from '../components/employees/InviteEmployeeModal';
+import { useCompany } from '../contexts/CompanyContext';
 import { api } from '../services/api';
-import { formatNaira } from '../utils/currency';
+import { formatCurrency } from '../utils/currency';
 
-const departments = ['Engineering', 'Sales', 'Marketing', 'Human Resources', 'Operations', 'Finance'];
+const fallbackDepartments = ['Engineering', 'People Operations', 'Finance', 'Sales', 'Operations', 'Product', 'Legal', 'Design', 'Analytics', 'Customer Success'];
 const emptyForm = {
   name: '',
   email: '',
@@ -26,8 +28,12 @@ const emptyForm = {
 };
 
 export const Employees: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  const focusedEmployeeId = searchParams.get('focus') || '';
+  const { currency, locale } = useCompany();
   const { toast } = useToast();
   const [employees, setEmployees] = useState<any[]>([]);
+  const [departments, setDepartments] = useState<string[]>(fallbackDepartments);
   const [search, setSearch] = useState('');
   const [department, setDepartment] = useState('');
   const [status, setStatus] = useState('');
@@ -97,8 +103,40 @@ export const Employees: React.FC = () => {
   };
 
   useEffect(() => {
+    api.employees.departments()
+      .then((res) => {
+        if (Array.isArray(res.departments) && res.departments.length > 0) {
+          setDepartments(res.departments);
+        }
+      })
+      .catch(() => {
+        // Keep fallback department list
+      });
+  }, []);
+
+  useEffect(() => {
     fetchEmployees();
   }, [search, department, status]);
+
+  const handleDownloadDocument = async (employee: any, type: 'offer-letter' | 'contract') => {
+    try {
+      const blob =
+        type === 'offer-letter'
+          ? await api.employees.downloadOfferLetter(employee._id)
+          : await api.employees.downloadContract(employee._id);
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      const safeName = String(employee.name || 'employee').replace(/[^a-zA-Z0-9._-]/g, '_');
+      link.download = `${type}_${safeName}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      toast({ type: 'error', title: 'Document download failed', message: 'Could not download the PDF document.' });
+    }
+  };
 
   const resetForm = () => {
     setFormData(emptyForm);
@@ -255,7 +293,14 @@ export const Employees: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {employees.map((employee) => (
-                  <tr key={employee._id} className="transition hover:bg-slate-50">
+                  <tr
+                    key={employee._id}
+                    className={`transition hover:bg-slate-50 ${
+                      focusedEmployeeId && focusedEmployeeId === employee._id
+                        ? 'bg-indigo-50 ring-1 ring-inset ring-indigo-300'
+                        : ''
+                    }`}
+                  >
                     <Td>
                       <div className="flex items-center gap-3">
                         <Avatar name={employee.name} src={photoUrls[employee._id]} />
@@ -266,7 +311,7 @@ export const Employees: React.FC = () => {
                       </div>
                     </Td>
                     <Td>{employee.department}</Td>
-                    <Td className="font-semibold text-slate-950">{formatNaira(employee.salary)}</Td>
+                    <Td className="font-semibold text-slate-950">{formatCurrency(employee.salary, { currency, locale })}</Td>
                     <Td>
                       <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
                         {employee.performanceRating || 3}/5
@@ -349,9 +394,31 @@ export const Employees: React.FC = () => {
                 />
               </div>
 
-              <div className="flex justify-end gap-3 border-t border-slate-200 pt-5">
-                <Button type="button" variant="outline" onClick={() => setShowModal(false)}>Cancel</Button>
-                <Button id="btn_submit_employee_modal" type="submit">Save changes</Button>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleDownloadDocument({ _id: selectedId, name: formData.name }, 'offer-letter')}
+                  >
+                    <FileText className="h-4 w-4" />
+                    Offer Letter
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleDownloadDocument({ _id: selectedId, name: formData.name }, 'contract')}
+                  >
+                    <FileText className="h-4 w-4" />
+                    Contract
+                  </Button>
+                </div>
+                <div className="flex gap-3">
+                  <Button type="button" variant="outline" onClick={() => setShowModal(false)}>Cancel</Button>
+                  <Button id="btn_submit_employee_modal" type="submit">Save changes</Button>
+                </div>
               </div>
             </form>
           </Card>
