@@ -1,8 +1,47 @@
 # IntelliHR Codebase Review
 
 **Round 1 Date**: 2026-11-28 (Pre-hardening baseline)  
-**Round 2 Date**: 2026-11-28 (Post-hardening audit on commit `f39c71b`)  
+**Round 2 Date**: 2026-11-28 (Post-hardening audit on commit `f39c71b`, resolved in `b48f56e`)  
+**Round 3 Date**: 2026-11-29 (Release-readiness audit on commit `b48f56e`)  
 **Scope**: Full-stack audit of `backend/`, `frontend/`, `n8n/`, Docker/Render configs, lockfiles, and test suites.
+
+---
+
+## Round 3 Release-Readiness Summary
+
+- **Critical Findings**: **0**
+- **High / Deploy Blockers**: **0**
+- **Medium Findings**: **1** (plus deferred R2-M4 S3 SDK wiring)
+- **Low Findings**: **4** (plus deferred R2-L1 PDFKit Unicode font)
+
+All 22 Round 1 findings and all 7 actionable Round 2 findings (including lockfile sync, `trust proxy`, `401` expired-JWT handling, `StorageService` for employee photos, `CompanyContext` refresh, password validator dedupe, and route-level code splitting) are verified resolved with **20/20 backend tests** and **2/2 frontend tests** passing.
+
+### Round 3 Findings
+
+#### R3-M1 (Medium). Password Change Invalidates Active Session Without Issuing a New Token
+- **Location**: `backend/src/controllers/profileController.ts:94-98`, `frontend/src/pages/Profile.tsx:54-63`
+- **Details**: `ProfileController.changePassword` increments `user.tokenVersion` (revoking the current JWT), but returns only `{ message: 'Password changed successfully' }` without issuing a fresh JWT. `Profile.tsx` displays a success toast and keeps the user on the page, causing the very next API request to fail with `401` and abruptly redirect to `/login`.
+- **Recommendation**: Either return a fresh JWT from `POST /api/profile/change-password` and update `localStorage` via `saveSession`, or explicitly call `clearSession()` and redirect to `/login` with a clear prompt to sign in with the new password.
+
+#### R3-L1 (Low). Profile Page Doesn't Sync `localStorage` User Name or Offer Multi-Currency Options
+- **Location**: `frontend/src/pages/Profile.tsx:43-46, 98-100`, `backend/src/controllers/profileController.ts:62-66`
+- **Details**: Updating `name` in `Profile.tsx` persists to MongoDB (`User` and `Employee`), but does not update `intellihr_user` in `localStorage`, so `Sidebar` and `Header` display the previous name until re-login. Additionally, the Currency `<Select>` only lists `NGN`, and `ProfileController.update` does not update `settings.locale` when `currency` changes.
+- **Recommendation**: Update `intellihr_user` in `localStorage` after `api.profile.update()`, add supported currency options (`NGN`, `USD`, `GBP`, `EUR`), and sync `settings.locale` accordingly.
+
+#### R3-L2 (Low). `LeaveTypes.tsx` Does Not Surface Soft-Delete Archive Option on `409`
+- **Location**: `frontend/src/pages/LeaveTypes.tsx:49-58`
+- **Details**: `DELETE /api/leave-types/:id` returns `409 { message: 'Leave type in use' }` and supports `?soft=true` for archiving, but `LeaveTypes.tsx` catches all errors with a generic `"Delete failed"` toast and never prompts HR to archive the leave type.
+- **Recommendation**: Detect `err.response?.status === 409`, ask HR to confirm archiving, and call `DELETE /api/leave-types/:id?soft=true`.
+
+#### R3-L3 (Low). `LeaveType` Unique Index Blocks Re-Creating Soft-Deleted Names
+- **Location**: `backend/src/models/LeaveType.ts:16`
+- **Details**: `leaveTypeSchema.index({ companyId: 1, name: 1 }, { unique: true })` applies to archived (`deletedAt != null`) records too, preventing HR from creating a new leave type with the same name after archiving an old one.
+- **Recommendation**: Convert to a partial unique index with `partialFilterExpression: { deletedAt: null }`.
+
+#### R3-L4 (Low). Controller `catch` Blocks Return `500` on `CastError` Instead of Forwarding to Global Error Handler
+- **Location**: `backend/src/controllers/*.ts`
+- **Details**: Most controllers catch all errors and respond `res.status(500).json({ message, error: error.message })`, bypassing `app.ts`'s global error handler (which maps Mongoose `CastError` to `400` and hides internal error details in production).
+- **Recommendation**: Forward unexpected errors via `next(error)` (or handle `error.name === 'CastError'` with `400`) and omit raw `error.message` on `500` responses in production.
 
 ---
 
