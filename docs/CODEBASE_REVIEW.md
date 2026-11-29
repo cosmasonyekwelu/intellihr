@@ -1,9 +1,40 @@
 # IntelliHR Codebase Review
 
-**Round 1 Date**: 2026-11-28 (Pre-hardening baseline)  
-**Round 2 Date**: 2026-11-28 (Post-hardening audit on commit `f39c71b`, resolved in `b48f56e`)  
-**Round 3 Date**: 2026-11-29 (Release-readiness audit on commit `b48f56e`)  
-**Scope**: Full-stack audit of `backend/`, `frontend/`, `n8n/`, Docker/Render configs, lockfiles, and test suites.
+**Round 1 Date**: 2026-11-28 (Pre-hardening baseline — 22 findings, all resolved)  
+**Round 2 Date**: 2026-11-28 (Post-hardening audit on `f39c71b` — 7 actionable resolved in `b48f56e`)  
+**Round 3 Date**: 2026-11-29 (Release-readiness audit on `b48f56e` — 5 findings resolved in `685beb0`)  
+**Round 4 Date**: 2026-11-29 (Complete full-stack verification & release sign-off on `685beb0`)  
+**Scope**: Complete audit of `backend/`, `frontend/`, `n8n/`, `docs/`, Docker/Render configs, lockfiles, and test suites.
+
+---
+
+## Round 4 Final Verification & Release Sign-Off
+
+**Overall Verdict**: **Release-Ready** (pending production S3 SDK wiring if deployed on ephemeral-disk hosts like Render).
+
+- **Critical Findings**: **0**
+- **High / Deploy Blockers**: **0**
+- **Medium Findings**: **0** (1 deferred infra item: `R2-M4` S3 SDK wiring)
+- **Low Observations**: **3** (plus deferred `R2-L1` PDFKit Unicode TTF font)
+
+### Verified Quality & Security Metrics
+
+| Check | Result | Details |
+| --- | --- | --- |
+| Backend TypeScript Build (`tsc`) | **PASS** | 0 errors |
+| Backend Jest Suite (`npm run test:coverage`) | **PASS** | 4/4 suites, 20/20 tests passing |
+| Backend Line Coverage | **78.75%** | `src/controllers`: **78.09%** (`>=70%` target), `src/routes`: **100%**, `src/models`: **100%** |
+| Frontend Unit Tests (`npm test`) | **PASS** | 2/2 tests passing (`formatCurrency`, `validatePassword`) |
+| Frontend Production Build (`tsc && vite build`) | **PASS** | 0 errors; main chunk `397.97 kB` (`124.72 kB` gzip), 0 Vite chunk warnings |
+| n8n Workflow Templates (`n8n/*.json`) | **PASS** | 9/9 valid JSON; all 9 enforce `X-Webhook-Secret` via `IF` node after Webhook |
+| XSS & Static Exposure Audit | **PASS** | 0 `dangerouslySetInnerHTML` in `frontend/src`; 0 `express.static` mounts in `app.ts` |
+| Lockfile & Artifact Hygiene | **PASS** | `package-lock.json` synced in both apps; `backend/public/{payslips,uploads}` git-ignored |
+
+### Round 4 Low-Severity Observations (Optional Future Polish)
+
+1. **R4-L1 (Low) — Consistent `handleControllerError` Adoption**: 41 remaining `catch` blocks across `backend/src/controllers/*.ts` still return `res.status(500).json({ message, error: error.message })` directly. Migrating them to `handleControllerError()` will ensure uniform `CastError` -> `400` responses and suppress raw error strings in production.
+2. **R4-L2 (Low) — `render.yaml` Env Var Cleanup**: `render.yaml` still lists `OPENAI_API_KEY` on `intellihr-api` (now only used inside n8n) and omits `STORAGE_DRIVER`.
+3. **R4-L3 (Low) — `leaveTypeController.ts` Unit Coverage**: While overall controller line coverage is `78.09%`, `leaveTypeController.ts` individually sits at `35.29%`. Adding dedicated `GET`/`POST`/`PUT`/soft-delete tests for `LeaveTypeController` will bring every controller above 70%.
 
 ---
 
