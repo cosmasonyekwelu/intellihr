@@ -40,7 +40,17 @@ export const Profile: React.FC = () => {
     event.preventDefault();
     setLoading(true);
     try {
-      await api.profile.update(form);
+      const response = await api.profile.update(form);
+      if (response?.user && currentUser) {
+        localStorage.setItem(
+          'intellihr_user',
+          JSON.stringify({
+            ...currentUser,
+            name: response.user.name || currentUser.name,
+            phone: response.user.phone ?? currentUser.phone
+          })
+        );
+      }
       await refreshCompany();
       toast({ type: 'success', title: 'Profile updated' });
       loadProfile();
@@ -54,7 +64,10 @@ export const Profile: React.FC = () => {
   const changePassword = async (event: React.FormEvent) => {
     event.preventDefault();
     try {
-      await api.profile.changePassword(passwords);
+      const response = await api.profile.changePassword(passwords);
+      if (response?.token) {
+        localStorage.setItem('intellihr_token', response.token);
+      }
       toast({ type: 'success', title: 'Password changed' });
       setPasswords({ currentPassword: '', newPassword: '' });
     } catch (err: any) {
@@ -96,7 +109,10 @@ export const Profile: React.FC = () => {
                 <Input label="Company name" value={form.companyName} onChange={(event) => setForm({ ...form, companyName: event.target.value })} />
                 <Input label="Timezone" value={form.timezone} onChange={(event) => setForm({ ...form, timezone: event.target.value })} />
                 <Select label="Currency" value={form.currency} onChange={(event) => setForm({ ...form, currency: event.target.value })}>
-                  <option value="NGN">NGN</option>
+                  <option value="NGN">NGN (₦)</option>
+                  <option value="USD">USD ($)</option>
+                  <option value="GBP">GBP (£)</option>
+                  <option value="EUR">EUR (€)</option>
                 </Select>
               </div>
             </div>

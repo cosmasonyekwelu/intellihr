@@ -13,6 +13,9 @@ const leaveTypeSchema = new Schema(
   { timestamps: true }
 );
 
-leaveTypeSchema.index({ companyId: 1, name: 1 }, { unique: true });
+leaveTypeSchema.index(
+  { companyId: 1, name: 1 },
+  { unique: true, partialFilterExpression: { deletedAt: null } }
+);
 
 export const LeaveType = model('LeaveType', leaveTypeSchema);

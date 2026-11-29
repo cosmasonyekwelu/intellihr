@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { LeaveType } from '../models/LeaveType';
 import { LeaveRequest } from '../models/LeaveRequest';
 import { AuthenticatedRequest } from '../middleware/auth';
+import { handleControllerError } from '../utils/controllerError';
 
 export class LeaveTypeController {
   static async list(req: AuthenticatedRequest, res: Response) {
@@ -77,7 +78,7 @@ export class LeaveTypeController {
       await LeaveType.deleteOne({ _id: leaveType._id, companyId });
       res.json({ message: 'Leave type deleted' });
     } catch (error: any) {
-      res.status(500).json({ message: 'Error deleting leave type', error: error.message });
+      handleControllerError(res, error, 'Error deleting leave type');
     }
   }
 }

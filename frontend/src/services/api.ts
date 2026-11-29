@@ -177,8 +177,10 @@ export const api = {
       const response = await apiClient.put(`/leave-types/${id}`, data);
       return response.data;
     },
-    delete: async (id: string) => {
-      const response = await apiClient.delete(`/leave-types/${id}`);
+    delete: async (id: string, soft: boolean = false) => {
+      const response = await apiClient.delete(`/leave-types/${id}`, {
+        params: soft ? { soft: 'true' } : undefined
+      });
       return response.data;
     },
   },

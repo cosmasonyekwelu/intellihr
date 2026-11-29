@@ -52,8 +52,22 @@ export const LeaveTypes: React.FC = () => {
       await api.leaveTypes.delete(id);
       toast({ type: 'success', title: 'Leave type deleted' });
       loadLeaveTypes();
-    } catch {
-      toast({ type: 'error', title: 'Delete failed' });
+    } catch (err: any) {
+      if (err?.response?.status === 409) {
+        if (window.confirm('This leave type is in use by existing requests. Archive it instead?')) {
+          try {
+            await api.leaveTypes.delete(id, true);
+            toast({ type: 'success', title: 'Leave type archived' });
+            loadLeaveTypes();
+            return;
+          } catch {
+            toast({ type: 'error', title: 'Archive failed' });
+            return;
+          }
+        }
+        return;
+      }
+      toast({ type: 'error', title: 'Delete failed', message: err?.response?.data?.message });
     }
   };
 

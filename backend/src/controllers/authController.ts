@@ -293,7 +293,8 @@ export class AuthController {
       user.tokenVersion = (user.tokenVersion ?? 0) + 1;
       await user.save();
 
-      return res.json({ success: true, message: 'Password changed successfully' });
+      const token = AuthController.buildToken(user);
+      return res.json({ success: true, message: 'Password changed successfully', token });
     } catch (error: any) {
       res.status(500).json({ message: 'Error changing password', error: error.message });
     }

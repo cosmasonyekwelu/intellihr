@@ -14,6 +14,7 @@ import { EmailService } from '../services/emailService';
 import { LeavePolicyService } from '../services/leavePolicyService';
 import { getStorageService } from '../services/storageService';
 import { escapeRegex } from '../utils/escapeRegex';
+import { handleControllerError } from '../utils/controllerError';
 
 export class EmployeeController {
   private static passwordIsStrong(password: string) {
@@ -254,7 +255,7 @@ export class EmployeeController {
 
       res.json({ employee });
     } catch (error: any) {
-      res.status(500).json({ message: 'Error retrieving employee', error: error.message });
+      handleControllerError(res, error, 'Error retrieving employee');
     }
   }
 

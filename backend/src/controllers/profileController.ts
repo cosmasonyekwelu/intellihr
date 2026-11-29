@@ -1,9 +1,21 @@
 import { Response } from 'express';
 import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
 import { Company } from '../models/Company';
 import { Employee } from '../models/Employee';
 import { User } from '../models/User';
 import { AuthenticatedRequest } from '../middleware/auth';
+import { handleControllerError } from '../utils/controllerError';
+
+const localeForCurrency = (currency: string): string => {
+  const map: Record<string, string> = {
+    NGN: 'en-NG',
+    USD: 'en-US',
+    GBP: 'en-GB',
+    EUR: 'de-DE'
+  };
+  return map[currency.toUpperCase()] || 'en-US';
+};
 
 export class ProfileController {
   private static passwordIsStrong(password: string) {
@@ -62,7 +74,10 @@ export class ProfileController {
         const companyUpdate: Record<string, string> = {};
         if (companyName) companyUpdate.name = companyName;
         if (timezone) companyUpdate['settings.timezone'] = timezone;
-        if (currency) companyUpdate['settings.currency'] = currency;
+        if (currency) {
+          companyUpdate['settings.currency'] = currency;
+          companyUpdate['settings.locale'] = req.body.locale || localeForCurrency(currency);
+        }
 
         company = await Company.findOneAndUpdate(
           { companyId: req.user.companyId },
@@ -73,7 +88,7 @@ export class ProfileController {
 
       res.json({ message: 'Profile updated', user, employee, company });
     } catch (error: any) {
-      res.status(500).json({ message: 'Error updating profile', error: error.message });
+      handleControllerError(res, error, 'Error updating profile');
     }
   }
 
@@ -95,9 +110,27 @@ export class ProfileController {
       user.tokenVersion = (user.tokenVersion ?? 0) + 1;
       await user.save();
 
-      res.json({ message: 'Password changed successfully' });
+      const secret = process.env.JWT_SECRET;
+      const token = secret
+        ? jwt.sign(
+            {
+              userId: user._id,
+              id: user._id,
+              name: user.name,
+              email: user.email,
+              companyId: user.companyId,
+              role: user.role,
+              employeeId: user.employeeId ? (user.employeeId as any)._id || user.employeeId : undefined,
+              tokenVersion: user.tokenVersion
+            },
+            secret,
+            { expiresIn: '7d' }
+          )
+        : undefined;
+
+      res.json({ success: true, message: 'Password changed successfully', token });
     } catch (error: any) {
-      res.status(500).json({ message: 'Error changing password', error: error.message });
+      handleControllerError(res, error, 'Error changing password');
     }
   }
 }

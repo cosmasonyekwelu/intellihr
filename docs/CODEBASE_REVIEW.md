@@ -43,6 +43,16 @@ All 22 Round 1 findings and all 7 actionable Round 2 findings (including lockfil
 - **Details**: Most controllers catch all errors and respond `res.status(500).json({ message, error: error.message })`, bypassing `app.ts`'s global error handler (which maps Mongoose `CastError` to `400` and hides internal error details in production).
 - **Recommendation**: Forward unexpected errors via `next(error)` (or handle `error.name === 'CastError'` with `400`) and omit raw `error.message` on `500` responses in production.
 
+### Round 3 Remediation Status
+
+| ID | Finding | Status |
+| --- | --- | --- |
+| R3-M1 | Return fresh JWT from `changePassword` & update `localStorage` in `Profile.tsx` | **Resolved** |
+| R3-L1 | Sync `intellihr_user` name in `localStorage`, multi-currency dropdown & `settings.locale` | **Resolved** |
+| R3-L2 | Surface `409` archive (`?soft=true`) confirmation in `LeaveTypes.tsx` | **Resolved** |
+| R3-L3 | Partial unique index `{ deletedAt: null }` on `LeaveType` | **Resolved** |
+| R3-L4 | `handleControllerError` helper mapping `CastError`/`ValidationError` -> `400` & hiding raw 500s in prod | **Resolved** |
+
 ---
 
 ## Round 2 Executive Summary (Post-Hardening)

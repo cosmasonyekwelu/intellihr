@@ -7,6 +7,7 @@ import { Employee } from '../models/Employee';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { N8nService } from '../services/n8nService';
 import { getStorageService } from '../services/storageService';
+import { handleControllerError } from '../utils/controllerError';
 
 const formatMoney = (amount: number, currency: string) => {
   const code = (currency || 'NGN').toUpperCase();
@@ -257,7 +258,7 @@ export class PayrollController {
       });
       stream.pipe(res);
     } catch (error: any) {
-      res.status(500).json({ message: 'Error downloading payslip', error: error.message });
+      handleControllerError(res, error, 'Error downloading payslip');
     }
   }
 
